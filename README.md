@@ -240,7 +240,7 @@ La dernière commande garde le terminal : `Ctrl+C` l'arrête. Le worker garde le
 ## Navigation dans le parcours
 
 - Niveau précédent : [symfony-senior-nv1](https://github.com/baptistedev-fullstack/symfony-senior-nv1), des réservations d'hôtel en architecture hexagonale.
-- Niveau suivant : `symfony-senior-nv3` (à venir).
+- Niveau suivant : [symfony-senior-nv3](https://github.com/baptistedev-fullstack/symfony-senior-nv3), une petite boutique en DDD.
 
 ## Licence
 
