@@ -126,6 +126,15 @@ final class Expense
         if (1 !== preg_match('/^[^\p{Cc}\p{Zl}\p{Zp}]{1,120}$/u', $label)) {
             throw new InvalidLabel();
         }
+        // Les caractères de format (Cf) masquent du texte ou en inversent le sens. Seuls les liants
+        // U+200C et U+200D sont gardés : certaines écritures en ont besoin.
+        if (1 === preg_match('/[^\P{Cf}\x{200C}\x{200D}]/u', $label)) {
+            throw new InvalidLabel();
+        }
+        // Au moins une lettre, un chiffre, un signe ou un symbole, hors ceux qui s'affichent en blanc.
+        if (1 !== preg_match('/(?![\x{115F}\x{1160}\x{2800}\x{3164}\x{FFA0}])[\p{L}\p{N}\p{P}\p{S}]/u', $label)) {
+            throw new InvalidLabel();
+        }
 
         return $label;
     }

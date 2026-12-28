@@ -29,6 +29,10 @@ final class NoFrameworkLoadedTest extends TestCase
 
         foreach ($files as $file) {
             self::assertInstanceOf(\SplFileInfo::class, $file);
+            // Les copies « nom 2.php » d'iCloud ne sont pas dans le dépôt.
+            if (1 === preg_match('/ \d+\.php$/', $file->getFilename())) {
+                continue;
+            }
             $class = 'App\\'.str_replace('/', '\\', substr($file->getPathname(), \strlen($root), -4));
             self::assertTrue(class_exists($class) || interface_exists($class) || enum_exists($class), $class);
             ++$loaded;

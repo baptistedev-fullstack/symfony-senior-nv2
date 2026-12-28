@@ -77,6 +77,15 @@ final class ExpenseTest extends TestCase
         yield 'un caractère' => ['a', 'a'];
         yield '120 « é »' => [str_repeat('é', 120), str_repeat('é', 120)];
         yield 'espaces des bords' => ['  Pain ', 'Pain'];
+        yield 'seulement des caractères invisibles' => ["\u{200B}\u{FEFF}", null];
+        yield 'seulement des liants' => ["\u{200C}\u{200D}", null];
+        yield 'seulement des signes combinants invisibles' => ["\u{34F}\u{34F}", null];
+        yield 'seulement des remplissages hangul' => ["\u{3164}\u{3164}", null];
+        yield 'seulement des cellules braille vides' => ["\u{2800}\u{2800}", null];
+        yield 'sens d’écriture inversé' => ["Pain \u{202E}niaP", null];
+        yield 'espace sans chasse' => ["Pain\u{200B}complet", null];
+        yield 'liant sans chasse dans un texte' => ["क्\u{200D}ष", "क्\u{200D}ष"];
+        yield 'antiliant sans chasse dans un texte' => ["می\u{200C}خواه", "می\u{200C}خواه"];
     }
 
     #[DataProvider('labels')]
@@ -201,6 +210,23 @@ final class ExpenseTest extends TestCase
     {
         self::assertEquals(self::day('1999-01-01'), self::restore('1999-01-01')->day);
         self::assertEquals(self::day('2040-01-01'), self::restore('2040-01-01')->day);
+    }
+
+    public function testARestoredDayCarriesNoHour(): void
+    {
+        $expense = self::restore('2010-05-03 18:45');
+
+        self::assertSame('2010-05-03 00:00:00 UTC', $expense->day->format('Y-m-d H:i:s e'));
+    }
+
+    public function testACorrectedDayCarriesNoHour(): void
+    {
+        $expense = self::restore('2010-05-03');
+
+        // Le même jour à une autre heure n'est pas un nouveau jour : il n'est pas rejugé.
+        self::correct($expense, day: self::day('2010-05-03 18:45'));
+
+        self::assertSame('2010-05-03 00:00:00 UTC', $expense->day->format('Y-m-d H:i:s e'));
     }
 
     public function testEachCategoryHasItsFrenchLabel(): void
