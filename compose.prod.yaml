@@ -6,7 +6,8 @@
 #                            de la base ; avec un caractère spécial, donnez aussi PROD_DATABASE_URL, où il est encodé ;
 #   SITE_URL                 l'adresse publique, http://127.0.0.1:8080 par défaut ;
 #   SYMFONY_TRUSTED_PROXIES  obligatoire si SITE_URL est en https : l'adresse ou le sous-réseau exact du proxy, qui doit
-#                            remplacer les en-têtes X-Forwarded-* reçus du visiteur ;
+#                            remplacer les en-têtes X-Forwarded-* reçus du visiteur, et transmettre l'en-tête Host tel
+#                            quel : tout autre hôte que celui de SITE_URL est refusé, et X-Forwarded-Host est ignoré ;
 #   APP_PORT, IMAGE, FRANKENPHP_CONFIG  facultatives.
 # PROD_DATABASE_URL et SITE_URL, et non DATABASE_URL et DEFAULT_URI : Compose lit le .env du dépôt, qui contient
 # celles du développement.

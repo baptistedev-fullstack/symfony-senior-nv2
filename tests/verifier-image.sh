@@ -137,10 +137,17 @@ origine=http://depenses.example ajouter 1 "$jour" 'Par le proxy' "${proxy[@]}"
 verifier 'formulaire envoyé en http' 422 "$statut"
 origine=https://depenses.example ajouter 1 "$jour" 'Par le proxy' "${proxy[@]}"
 verifier 'formulaire envoyé en https' 303 "$statut"
+# Une page piégée peut annoncer le bon hôte dans X-Forwarded-Host : c'est toujours Host qui compte.
+deguise=(--header 'Host: pirate.example' --header 'X-Forwarded-Proto: https' --header 'X-Forwarded-Host: depenses.example')
+origine=https://pirate.example ajouter 1 "$jour" 'Pirate' "${deguise[@]}" --header 'Sec-Fetch-Site: same-origin'
+verifier 'envoi par un hôte étranger déguisé' '400, 2 dépense' "$statut, $(sql 'SELECT count(*) FROM expense') dépense"
+demander "/depenses/$mois" "${deguise[@]}"
+verifier 'lecture par un hôte étranger déguisé' 400 "$statut"
 demander "/depenses/$mois" "${proxy[@]}" --header 'X-Forwarded-Host: pirate.example'
-verifier 'hôte étranger annoncé par le proxy' 400 "$statut"
-demander "/depenses/$mois" --header 'X-Forwarded-Host: depenses.example'
-verifier 'hôte du site annoncé par le proxy' 200 "$statut"
+verifier 'X-Forwarded-Host étranger ignoré' 200 "$statut"
+# Une barre finale en trop : la redirection est une adresse complète.
+demander "/depenses/$mois/" "${proxy[@]}" --header 'X-Forwarded-Host: pirate.example'
+verifier 'l’adresse générée garde l’hôte du site' "https://depenses.example/depenses/$mois" "$(entete Location)"
 attendre 'le nouveau worker a compté la saisie' 15 rapport_a_jour "$mois" $((centimes + 100))
 
 echo '== Erreurs et journaux'

@@ -22,6 +22,11 @@ function probleme_secret(string $secret): ?string
     };
 }
 
+function probleme_port(string $port): ?string
+{
+    return '' !== $port && ((int) $port < 1 || (int) $port > 65535) ? 'a un port impossible : il va de 1 à 65535.' : null;
+}
+
 function probleme_base(string $adresse): ?string
 {
     if (1 !== preg_match('~^postgres(?:ql)?://([^/?#]*)(.*)\z~is', $adresse, $parties)) {
@@ -35,7 +40,7 @@ function probleme_base(string $adresse): ?string
         return 'ne se lit pas. Un caractère spécial du mot de passe doit être encodé, par exemple %40 pour @.';
     }
 
-    return isset($trouve[1]) && ((int) $trouve[1] < 1 || (int) $trouve[1] > 65535) ? 'a un port impossible.' : null;
+    return probleme_port($trouve[1] ?? '');
 }
 
 /** L'application n'accepte que l'hôte de cette adresse : mal écrit, il ferait refuser toutes les demandes. */
@@ -45,9 +50,11 @@ function probleme_adresse(string $adresse): ?string
         return 'doit commencer par http:// ou https://, sans espace.';
     }
 
-    return 1 === preg_match('~^https?://(?:[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]+)?(?:[/?#]|\z)~i', $adresse)
-        ? null
-        : 'n’a pas de nom d’hôte lisible. Un nom accentué s’écrit sous sa forme « xn-- ».';
+    if (1 !== preg_match('~^https?://(?:[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\])(?::([0-9]+))?(?:[/?#]|\z)~i', $adresse, $trouve)) {
+        return 'n’a pas de nom d’hôte lisible. Un nom accentué s’écrit sous sa forme « xn-- ».';
+    }
+
+    return probleme_port($trouve[1] ?? '');
 }
 
 function probleme_proxys(string $liste, string $adressePublique): ?string

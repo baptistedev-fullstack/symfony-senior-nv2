@@ -10,8 +10,9 @@ framework:
     # Les deux adresses locales servent au développement et au contrôle de santé.
     trusted_hosts: ['%env(host_pattern:DEFAULT_URI)%', '^127\.0\.0\.1$', '^localhost$']
 
-    # Derrière un proxy déclaré, l'hôte qu'il annonce est contrôlé aussi. Sans proxy déclaré, ces en-têtes sont ignorés.
-    trusted_headers: [x-forwarded-for, x-forwarded-host, x-forwarded-port, x-forwarded-proto]
+    # Lus derrière un proxy déclaré seulement. Jamais x-forwarded-host : Symfony le contrôlerait à la place de Host, et
+    # une page piégée peut l'écrire elle-même.
+    trusted_headers: [x-forwarded-for, x-forwarded-port, x-forwarded-proto]
 
     #esi: true
     #fragments: true
