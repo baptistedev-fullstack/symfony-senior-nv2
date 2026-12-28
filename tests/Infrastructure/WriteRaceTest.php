@@ -4,6 +4,7 @@ namespace App\Tests\Infrastructure;
 
 use App\Application\Command\CorrectExpense;
 use App\Application\Command\RecordExpense;
+use App\Application\Refusal\ExpenseAlreadyRecorded;
 use App\Domain\Category;
 use App\Domain\Refusal\ExpenseChangedMeanwhile;
 use App\Tests\Support\Race\Person;
@@ -104,9 +105,35 @@ final class WriteRaceTest extends KernelTestCase
         self::assertSame(2, $this->connection->fetchOne('SELECT COUNT(*) FROM messenger_messages'));
     }
 
+    /**
+     * Un double clic : le même identifiant, envoyé deux fois en même temps.
+     */
+    public function testTwoSimultaneousRecordingsOfTheSameIdKeepOne(): void
+    {
+        [$first, $second] = [$this->startAPerson(), $this->startAPerson()];
+        $this->connection->beginTransaction();
+        // Une ligne non validée arrête la première personne sur le mois, sa dépense déjà écrite.
+        $this->connection->executeStatement("INSERT INTO expense_month (month, revision) VALUES ('2027-03-01', 1)");
+        $first->send(self::recording(self::FIRST_ID, '2027-03-12'));
+        $this->waitUntilBlocked($first);
+        $second->send(self::recording(self::FIRST_ID, '2027-03-12'));
+        $this->waitUntilBlocked($second);
+        $this->connection->rollBack();
+
+        self::assertSame(['accepté', ExpenseAlreadyRecorded::class], [$first->answer(), $second->answer()], $first->errors().$second->errors());
+        self::assertSame(1, $this->connection->fetchOne('SELECT COUNT(*) FROM expense'));
+        self::assertSame(['2027-03-01' => 1], $this->connection->fetchAllKeyValue('SELECT month, revision FROM expense_month'));
+        self::assertSame(1, $this->connection->fetchOne('SELECT COUNT(*) FROM messenger_messages'));
+    }
+
     private function record(string $id, string $day): void
     {
-        self::getContainer()->get('command.bus')->dispatch(new RecordExpense($id, 1250, self::day($day), Category::Groceries, 'Courses'));
+        self::getContainer()->get('command.bus')->dispatch(self::recording($id, $day));
+    }
+
+    private static function recording(string $id, string $day): RecordExpense
+    {
+        return new RecordExpense($id, 1250, self::day($day), Category::Groceries, 'Courses');
     }
 
     private static function correction(string $id, int $version, string $day, string $label = 'Courses'): CorrectExpense
@@ -142,10 +169,11 @@ final class WriteRaceTest extends KernelTestCase
 
     /**
      * Hors des transactions de test, la base de test est vide : tout ce qui s'y trouve vient d'ici.
+     * Supprimer un rapport supprime ses lignes.
      */
     private function removeEverything(): void
     {
-        foreach (['expense', 'expense_month', 'messenger_messages'] as $table) {
+        foreach (['expense', 'expense_month', 'report', 'messenger_messages'] as $table) {
             $this->connection->executeStatement("DELETE FROM $table");
         }
     }

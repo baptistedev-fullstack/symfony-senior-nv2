@@ -87,11 +87,14 @@ final class WriteTransactionTest extends KernelTestCase
     {
         $id = Uuid::v7()->toString();
         $this->record($id);
+        $level = $this->connection()->getTransactionNestingLevel();
         try {
             $this->record($id);
             self::fail('L’identifiant était déjà pris.');
         } catch (ExpenseAlreadyRecorded) {
         }
+        // Une transaction restée ouverte ne se verrait pas dans les lignes : celle du test l'entoure.
+        self::assertSame($level, $this->connection()->getTransactionNestingLevel());
 
         $this->record();
 

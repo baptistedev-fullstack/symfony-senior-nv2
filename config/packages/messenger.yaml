@@ -24,7 +24,7 @@ messenger:
         # Le message d'un worker tué est repris après 60 s, par un worker inactif qui regarde la file toutes les 10 s.
         async:
             dsn: 'doctrine://default?auto_setup=0&redeliver_timeout=60&get_notify_timeout=10000'
-            # Nouvelles tentatives après 1, 3, 9, 27 et 81 s.
+            # Nouvelles tentatives après 1, 3, 9, 27 et 81 s, à 10 % près.
             retry_strategy:
                 max_retries: 5
                 delay: 1000

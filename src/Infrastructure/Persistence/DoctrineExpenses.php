@@ -13,6 +13,9 @@ use Doctrine\Persistence\ManagerRegistry;
 /**
  * Chaque méthode détache la ligne qu'elle a utilisée : Doctrine n'en garde aucune en mémoire,
  * donc la suivante relit toujours la base, et un identifiant déjà pris est refusé par PostgreSQL.
+ *
+ * Après une autre erreur SQL, l'EntityManager reste fermé jusqu'à la remise à zéro des services, que Symfony fait
+ * entre deux requêtes et entre deux messages.
  */
 final readonly class DoctrineExpenses implements Expenses
 {
