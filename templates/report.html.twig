@@ -1,6 +1,6 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Rapport de {{ report.month|month_name }}{% endblock %}
+{% block title %}Rapport {{ report.month|of_month }}{% endblock %}
 
 {% block body %}
     {% set month = report.month %}
@@ -14,17 +14,25 @@
         {% if neighbours.next %}<a href="{{ path('app_report', {month: neighbours.next.value}) }}" rel="next">{{ neighbours.next|month_name }}</a>{% endif %}
     </nav>
     <p class="links">
-        <a href="{{ path('app_expenses', {month: month.value}) }}">Dépenses de {{ month|month_name }}</a>
+        <a href="{{ path('app_expenses', {month: month.value}) }}">Dépenses {{ month|of_month }}</a>
         <a href="{{ path('app_year', {year: year}) }}">Année {{ year }}</a>
     </p>
 
-    {% if report.state.name == 'Pending' %}
+    {# constant() échoue sur un cas qui n'existe pas : une faute de frappe ne cache pas un retard. #}
+    {% if report.state is same as(constant('App\\Application\\Query\\ReportState::Pending')) %}
         <p role="status">Rapport en préparation. Rechargez la page.</p>
     {% else %}
         {% if report.computedAt %}
-            <p>à jour à {{ report.computedAt|format_datetime(pattern='HH:mm:ss', timezone='Europe/Paris') }}</p>
+            <p>
+                {{ report.isLate ? 'calculé' : 'à jour' }}
+                {%- if not computedToday %} le {{ report.computedAt|format_date('long', timezone='Europe/Paris') }}{% endif %}
+                à {{ report.computedAt|format_datetime(pattern='HH:mm:ss', timezone='Europe/Paris') }}
+            </p>
         {% endif %}
-        {% if report.totalCents == 0 and report.state.name != 'Late' %}
+        {% if report.isLate %}
+            <p class="late" role="status">⟳ Une saisie récente n’est pas encore comptée. Rechargez la page.</p>
+        {% endif %}
+        {% if report.totalCents == 0 and report.state is not same as(constant('App\\Application\\Query\\ReportState::Late')) %}
             <p>Aucune dépense ce mois-ci.</p>
         {% endif %}
 
@@ -57,9 +65,5 @@
                 </tr>
             </tfoot>
         </table>
-
-        {% if report.isLate %}
-            <p class="late" role="status">⟳ Une saisie récente n’est pas encore comptée. Rechargez la page.</p>
-        {% endif %}
     {% endif %}
 {% endblock %}

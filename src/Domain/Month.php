@@ -7,14 +7,16 @@ namespace App\Domain;
  */
 final readonly class Month
 {
+    /** AAAA-MM, à partir de l'année 1 : PostgreSQL refuserait « 0000 ». Sert aussi aux adresses. */
+    public const PATTERN = '(?!0000)\d{4}-(0[1-9]|1[0-2])';
+
     private function __construct(public string $value)
     {
     }
 
     public static function fromString(string $month): self
     {
-        // Le calendrier commence à l'année 1 : PostgreSQL refuserait « 0000 ».
-        if (1 !== preg_match('/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/D', $month)) {
+        if (1 !== preg_match('/^'.self::PATTERN.'$/D', $month)) {
             throw new \InvalidArgumentException('Un mois s’écrit AAAA-MM.');
         }
 

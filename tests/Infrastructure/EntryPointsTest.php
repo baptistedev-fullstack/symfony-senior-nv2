@@ -27,7 +27,7 @@ final class EntryPointsTest extends TestCase
         $code = (string) file_get_contents($file);
 
         self::assertDoesNotMatchRegularExpression(
-            '/App\\\\Application\\\\Port|App\\\\Infrastructure\\\\(Persistence|ReadModel)|Doctrine\\\\ORM|Doctrine\\\\Persistence|CommandHandler|QueryHandler/',
+            '/App\\\\Application\\\\Port|App\\\\Infrastructure\\\\(Persistence|ReadModel|Messaging\\\\QueuedMonths)|Doctrine\\\\ORM|Doctrine\\\\Persistence|CommandHandler|QueryHandler/',
             $code,
         );
         // Deux exceptions lisent la base elles-mêmes : le contrôle « prêt » demande si elle répond, et la

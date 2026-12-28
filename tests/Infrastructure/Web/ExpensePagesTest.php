@@ -2,8 +2,10 @@
 
 namespace App\Tests\Infrastructure\Web;
 
+use App\Application\Query\ViewExpense;
 use App\Domain\Category;
 use App\Domain\Refusal\InvalidAmount;
+use App\Infrastructure\ReadModel\ViewExpenseHandler;
 use App\Infrastructure\RefusalMessages;
 use App\Tests\Support\ExpenseActions;
 use Doctrine\DBAL\Connection;
@@ -18,6 +20,7 @@ final class ExpensePagesTest extends ExpenseWebTestCase
     use ExpenseActions;
 
     private const UNKNOWN_ID = '01943f2e-7c00-7000-8000-000000000001';
+    private const REFUSED = 'Demande refusée : rechargez la page, puis recommencez.';
 
     public function testHomeGoesToTheCurrentMonthInParis(): void
     {
@@ -82,6 +85,79 @@ final class ExpensePagesTest extends ExpenseWebTestCase
         self::assertResponseStatusCodeSame(303);
         self::assertResponseHeaderSame('Location', '/depenses/2027-03');
         self::assertCount(1, self::expenses());
+    }
+
+    public function testTheSameInputWithSpacesAroundTheLabelIsTheSameExpense(): void
+    {
+        $this->client->request('GET', '/depenses/ajouter');
+        $form = $this->client->getCrawler()->selectButton('Ajouter')->form(self::fields('12,50', '2027-03-12', 'courses', '  Pain  '));
+        $this->client->submit($form);
+
+        $this->client->submit($form);
+
+        self::assertResponseStatusCodeSame(303);
+        self::assertCount(1, self::expenses());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function changedFields(): iterable
+    {
+        yield 'montant' => ['amount', '13,00'];
+        yield 'date' => ['day', '2027-03-13'];
+        yield 'catégorie' => ['category', 'loisirs'];
+        yield 'libellé' => ['label', ' Brioche '];
+    }
+
+    /**
+     * Un retour en arrière puis une autre saisie : le formulaire porte encore l'identifiant déjà enregistré.
+     */
+    #[DataProvider('changedFields')]
+    public function testADifferentInputFromAUsedFormIsNeverLost(string $field, string $typed): void
+    {
+        $this->client->request('GET', '/depenses/ajouter');
+        $form = $this->client->getCrawler()->selectButton('Ajouter')->form(self::fields('12,50', '2027-03-12', 'courses', 'Pain'));
+        $usedId = $form->getPhpValues()['expense']['id'];
+        $this->client->submit($form);
+        $form['expense['.$field.']'] = $typed;
+
+        $this->client->submit($form);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(1, substr_count($this->page(), 'Ce formulaire a déjà servi'));
+        $kept = $this->client->getCrawler()->selectButton('Ajouter')->form();
+        self::assertSame($typed, $kept->getPhpValues()['expense'][$field]);
+        self::assertNotSame($usedId, $kept->getPhpValues()['expense']['id']);
+        self::assertSelectorExists('a[href="/depense/'.$usedId.'/corriger"]');
+        self::assertCount(1, self::expenses());
+
+        $this->client->submit($kept);
+
+        self::assertResponseStatusCodeSame(303);
+        self::assertCount(2, self::expenses());
+    }
+
+    /**
+     * La dépense supprimée entre le refus et sa relecture : un handler qui ne la trouve plus prend la place du vrai.
+     */
+    public function testAUsedFormWhoseExpenseIsGoneKeepsTheInputWithoutALink(): void
+    {
+        $id = self::record('2027-03-12', 1250);
+        self::getContainer()->set(ViewExpenseHandler::class, new class {
+            public function __invoke(ViewExpense $query): null
+            {
+                return null;
+            }
+        });
+        $expense = ['amount' => '12,50', 'day' => '2027-03-12', 'category' => 'courses', 'label' => 'Achat', 'id' => $id, '_token' => 'csrf-token'];
+
+        $this->client->request('POST', '/depenses/ajouter', ['expense' => $expense], server: self::SAME_SITE);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertStringContainsString('Ce formulaire a déjà servi', $this->page());
+        self::assertSelectorExists('input#expense_label[value="Achat"]');
+        self::assertSelectorNotExists('a[href*="/depense/"]');
     }
 
     public function testACorrectionFromAnOldTabIs409(): void
@@ -370,11 +446,13 @@ final class ExpensePagesTest extends ExpenseWebTestCase
 
         $this->client->request('POST', '/depenses/ajouter', ['expense' => $expense + ['id' => Uuid::v7()->toString()]], server: $foreign);
         self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString(self::REFUSED, $this->page());
         $this->client->request('POST', '/depense/'.$id.'/corriger', ['expense' => $expense + ['version' => '1']], server: $foreign);
         self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString(self::REFUSED, $this->page());
         $this->client->request('POST', '/depense/'.$id.'/supprimer', ['_token' => 'csrf-token', 'version' => '1'], server: $foreign);
         self::assertResponseStatusCodeSame(422);
-        self::assertStringContainsString('Demande refusée', $this->page());
+        self::assertStringContainsString(self::REFUSED, $this->page());
 
         self::assertCount(1, self::expenses());
         self::assertSame(1250, self::expenses()[0]['cents']);

@@ -18,7 +18,6 @@ use App\Domain\Refusal\ExpenseChangedMeanwhile;
 use App\Domain\Refusal\InvalidAmount;
 use App\Domain\Refusal\InvalidLabel;
 use App\Domain\Refusal\Refusal;
-use App\Infrastructure\Formats;
 use App\Infrastructure\Messaging\Queries;
 use App\Infrastructure\RefusalMessages;
 use App\Infrastructure\Web\Form\ExpenseInput;
@@ -53,7 +52,7 @@ final class ExpenseController extends AbstractController
         return $this->redirectToRoute('app_expenses', ['month' => Month::containing(LocalTime::today($this->clock->now()))->value]);
     }
 
-    #[Route('/depenses/{month}', name: 'app_expenses', requirements: ['month' => Formats::MONTH], methods: ['GET'])]
+    #[Route('/depenses/{month}', name: 'app_expenses', requirements: ['month' => Month::PATTERN], methods: ['GET'])]
     public function list(string $month): Response
     {
         $month = Month::fromString($month);
@@ -81,16 +80,20 @@ final class ExpenseController extends AbstractController
                 $this->commandBus->dispatch(new RecordExpense($input->id, $input->cents, $input->day, $input->category, $input->label));
 
                 return $this->backTo($input->day);
-            } catch (ExpenseAlreadyRecorded) {
-                // L'identifiant vient du formulaire : c'est le même envoi, arrivé deux fois.
-                return $this->backTo($input->day);
+            } catch (ExpenseAlreadyRecorded $used) {
+                $recorded = $this->queries->ask(new ViewExpense($input->id));
+
+                // La même saisie : c'est le même envoi, arrivé deux fois. Sinon, elle serait perdue en silence.
+                return null !== $recorded && self::isSameExpense($recorded, $input)
+                    ? $this->backTo($input->day)
+                    : $this->usedFormPage($input, $used, $recorded);
             } catch (Refusal $refusal) {
                 self::explain($form, $refusal);
             }
         }
 
         // render() répond 422 quand le formulaire a une erreur.
-        return $this->render('expense_form.html.twig', ['form' => $form, 'current' => null, 'month' => Month::containing(LocalTime::today($this->clock->now()))]);
+        return $this->formPage($form, Month::containing(LocalTime::today($this->clock->now())));
     }
 
     #[Route('/depense/{id}/corriger', name: 'app_expense_edit', requirements: ['id' => Requirement::UUID], methods: ['GET', 'POST'])]
@@ -120,11 +123,7 @@ final class ExpenseController extends AbstractController
             }
         }
 
-        return $this->render(
-            'expense_form.html.twig',
-            ['form' => $form, 'current' => $current, 'month' => Month::containing($expense->day)],
-            null === $status ? null : new Response(status: $status),
-        );
+        return $this->formPage($form, Month::containing($expense->day), $current, 'Voir la version actuelle', $status);
     }
 
     /**
@@ -141,7 +140,7 @@ final class ExpenseController extends AbstractController
         // Lus sans getString() : un champ envoyé en tableau est refusé comme un champ absent.
         $token = $request->request->all()['_token'] ?? null;
         if (!$this->isCsrfTokenValid('submit', \is_string($token) ? $token : null)) {
-            return $this->removalPage($expense, 'Demande refusée : rechargez la page, puis recommencez.');
+            return $this->removalPage($expense, ExpenseType::REFUSED_TOKEN);
         }
         $version = $request->request->all()['version'] ?? null;
         if (!\is_string($version) || 1 !== preg_match(ExpenseType::VERSION, $version)) {
@@ -168,6 +167,52 @@ final class ExpenseController extends AbstractController
     private function backTo(\DateTimeImmutable $day): Response
     {
         return $this->redirectToRoute('app_expenses', ['month' => Month::containing($day)->value], Response::HTTP_SEE_OTHER);
+    }
+
+    /**
+     * La saisie telle que le métier l'aurait enregistrée : il retire les espaces autour du libellé.
+     */
+    private static function isSameExpense(ExpenseLine $recorded, ExpenseInput $input): bool
+    {
+        return $recorded->cents === $input->cents
+            && $recorded->day == $input->day
+            && $recorded->category === $input->category
+            && $recorded->label === mb_trim((string) $input->label);
+    }
+
+    /**
+     * La saisie est gardée sous un nouvel identifiant : un second envoi l'enregistre comme une autre dépense.
+     */
+    private function usedFormPage(ExpenseInput $input, ExpenseAlreadyRecorded $used, ?ExpenseLine $recorded): Response
+    {
+        $retry = clone $input;
+        $retry->id = Uuid::v7()->toString();
+        $form = $this->forms->createNamed('expense', ExpenseType::class, $retry);
+        $form->addError(new FormError(RefusalMessages::for($used)));
+
+        return $this->formPage(
+            $form,
+            Month::containing($recorded->day ?? $retry->day ?? $this->clock->now()),
+            // Supprimée entre-temps, elle n'a plus de page.
+            null === $recorded ? null : $this->generateUrl('app_expense_edit', ['id' => $recorded->id]),
+            'Voir la dépense enregistrée',
+            Response::HTTP_CONFLICT,
+        );
+    }
+
+    /**
+     * @param Month                       $month  celui du lien de retour
+     * @param string|null                 $link   vers ce qui est enregistré, quand l'envoi est en conflit avec
+     * @param int|null                    $status sans lui, render() répond 422 si le formulaire a une erreur
+     * @param FormInterface<ExpenseInput> $form
+     */
+    private function formPage(FormInterface $form, Month $month, ?string $link = null, string $linkText = '', ?int $status = null): Response
+    {
+        return $this->render(
+            'expense_form.html.twig',
+            ['form' => $form, 'month' => $month, 'link' => $link, 'linkText' => $linkText],
+            null === $status ? null : new Response(status: $status),
+        );
     }
 
     private function removalPage(ExpenseLine $expense, ?string $error = null, int $status = Response::HTTP_UNPROCESSABLE_ENTITY): Response

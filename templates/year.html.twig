@@ -23,12 +23,12 @@
                 <tr>
                     <th scope="row"><a href="{{ path('app_report', {month: total.month.value}) }}">{{ total.month|month_name|split(' ')|first|capitalize }}</a></th>
                     <td class="amount">
-                        {% if total.state.name == 'Pending' %}
+                        {% if total.state is same as(constant('App\\Application\\Query\\ReportState::Pending')) %}
                             {% set late = true %}
                             en préparation
                         {% else %}
                             {{ total.cents|euros }}
-                            {% if total.state.name == 'Late' %}
+                            {% if total.state is same as(constant('App\\Application\\Query\\ReportState::Late')) %}
                                 {% set late = true %}
                                 <span class="late">⟳ pas à jour</span>
                             {% endif %}

@@ -1,9 +1,9 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Dépenses de {{ month|month_name }}{% endblock %}
+{% block title %}Dépenses {{ month|of_month }}{% endblock %}
 
 {% block body %}
-    <h1>Dépenses de {{ month|month_name }}</h1>
+    <h1>Dépenses {{ month|of_month }}</h1>
 
     <nav class="neighbours" aria-label="Autres mois">
         {% if neighbours.previous %}<a href="{{ path('app_expenses', {month: neighbours.previous.value}) }}" rel="prev">{{ neighbours.previous|month_name }}</a>{% endif %}
@@ -11,7 +11,7 @@
     </nav>
     <p class="links">
         <a href="{{ path('app_expense_new') }}">Ajouter une dépense</a>
-        <a href="{{ path('app_report', {month: month.value}) }}">Rapport de {{ month|month_name }}</a>
+        <a href="{{ path('app_report', {month: month.value}) }}">Rapport {{ month|of_month }}</a>
     </p>
 
     {% if expenses is empty %}

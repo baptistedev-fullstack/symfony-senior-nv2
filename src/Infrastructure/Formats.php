@@ -10,8 +10,7 @@ use Twig\Attribute\AsTwigFilter;
  */
 final class Formats
 {
-    /** Les seuls mois et années qu'une adresse peut demander : le reste est une page introuvable. */
-    public const MONTH = '(?!0000)\d{4}-(0[1-9]|1[0-2])';
+    /** Les seules années qu'une adresse peut demander : le reste est une page introuvable. */
     public const YEAR = '[1-9]\d{0,3}';
 
     private const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -37,6 +36,17 @@ final class Formats
         [$year, $number] = explode('-', $month->value);
 
         return self::MONTH_NAMES[(int) $number - 1].' '.(int) $year;
+    }
+
+    /**
+     * « de mars 2027 », mais « d’avril 2027 ».
+     */
+    #[AsTwigFilter('of_month')]
+    public static function ofMonth(Month $month): string
+    {
+        $name = self::monthName($month);
+
+        return (str_starts_with($name, 'a') || str_starts_with($name, 'o') ? 'd’' : 'de ').$name;
     }
 
     #[AsTwigFilter('euros')]

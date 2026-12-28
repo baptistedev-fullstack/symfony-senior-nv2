@@ -5,6 +5,7 @@ namespace App\Tests\Infrastructure\Web;
 use App\Domain\Category;
 use App\Tests\Support\DrainsQueue;
 use App\Tests\Support\ExpenseActions;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ReportPagesTest extends ExpenseWebTestCase
 {
@@ -80,6 +81,81 @@ final class ReportPagesTest extends ExpenseWebTestCase
         // Le mois suivant compare avec mars : son écart est provisoire.
         $this->client->request('GET', '/rapports/2027-04');
         self::assertSelectorTextSame('.late', self::LATE);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}> le mois de la saisie tardive, et ce qu'il rend provisoire
+     */
+    public static function lateSides(): iterable
+    {
+        yield 'le mois lui-même' => ['2027-03-11', 'Total 10,00 €'];
+        yield 'le mois précédent' => ['2027-02-11', 'Total 10,00 €'];
+    }
+
+    #[DataProvider('lateSides')]
+    public function testALateReportNeverSaysItIsUpToDate(string $lateDay, string $total): void
+    {
+        self::record('2027-02-10', 700);
+        self::record('2027-03-10', 1000);
+        self::drain();
+        self::record($lateDay, 500);
+
+        $this->client->request('GET', '/rapports/2027-03');
+
+        $page = $this->page();
+        self::assertStringContainsString($total, $page);
+        self::assertStringContainsString('calculé à 14:32:07', $page);
+        self::assertStringNotContainsString('à jour', $page);
+        // L'avis se lit avant les chiffres qu'il rend provisoires.
+        self::assertLessThan(strpos($page, 'Catégorie'), strpos($page, self::LATE));
+    }
+
+    /**
+     * Le jour est celui de Paris : à ces heures, celui d'UTC dirait le contraire.
+     *
+     * @return iterable<string, array{string, string, string}> l'instant du calcul, celui de la lecture, le texte attendu
+     */
+    public static function days(): iterable
+    {
+        yield 'la veille à Paris, le même jour en UTC' => ['2027-05-10 12:32:07', '2027-05-10 22:30:00', 'à jour le 10 mai 2027 à 14:32:07'];
+        yield 'le même jour à Paris, la veille en UTC' => ['2027-05-10 22:30:00', '2027-05-11 08:00:00', 'à jour à 00:30:00'];
+    }
+
+    #[DataProvider('days')]
+    public function testAComputationFromAnotherDayCarriesItsDate(string $computed, string $read, string $expected): void
+    {
+        self::mockTime($computed.' UTC');
+        self::record('2027-03-10', 1000);
+        self::drain();
+        self::mockTime($read.' UTC');
+
+        $this->client->request('GET', '/rapports/2027-03');
+
+        self::assertStringContainsString($expected, $this->page());
+
+        // En retard, la date reste.
+        self::record('2027-03-11', 500);
+        $this->client->request('GET', '/rapports/2027-03');
+        self::assertStringContainsString(str_replace('à jour', 'calculé', $expected), $this->page());
+    }
+
+    public function testAMonthBeginningWithAVowelIsElided(): void
+    {
+        foreach (['04' => 'd’avril', '08' => 'd’août', '10' => 'd’octobre', '03' => 'de mars'] as $month => $of) {
+            $this->client->request('GET', '/depenses/2027-'.$month);
+            self::assertStringContainsString('Dépenses '.$of.' 2027', $this->page());
+            self::assertPageTitleSame('Dépenses '.$of.' 2027');
+            self::assertStringContainsString('Rapport '.$of.' 2027', $this->page());
+            $this->client->request('GET', '/rapports/2027-'.$month);
+            self::assertStringContainsString('Dépenses '.$of.' 2027', $this->page());
+            self::assertPageTitleSame('Rapport '.$of.' 2027');
+        }
+
+        $id = self::record('2027-04-12', 1000);
+        foreach (['corriger', 'supprimer'] as $action) {
+            $this->client->request('GET', '/depense/'.$id.'/'.$action);
+            self::assertStringContainsString('Retour aux dépenses d’avril 2027', $this->page());
+        }
     }
 
     public function testAMonthWithoutExpenseIsAtZero(): void

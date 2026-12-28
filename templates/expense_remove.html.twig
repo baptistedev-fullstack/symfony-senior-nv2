@@ -27,5 +27,5 @@
         </form>
     {% endif %}
 
-    <p><a href="{{ path('app_expenses', {month: month.value}) }}">Retour aux dépenses de {{ month|month_name }}</a></p>
+    <p><a href="{{ path('app_expenses', {month: month.value}) }}">Retour aux dépenses {{ month|of_month }}</a></p>
 {% endblock %}

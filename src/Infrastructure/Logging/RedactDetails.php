@@ -15,7 +15,18 @@ final readonly class RedactDetails
 {
     public function __invoke(LogRecord $record): LogRecord
     {
-        return $record->with(message: self::redact($record->message), context: array_map(self::clean(...), $record->context));
+        $context = [];
+        foreach ($record->context as $key => $value) {
+            if ($value instanceof HttpExceptionInterface) {
+                // Monolog reconnaît les 404 et 405 à la classe de l'exception : un double sans données la garde.
+                // La cause et la pile vont à côté.
+                $context[$key] = new HttpException($value->getStatusCode(), self::redact($value->getMessage()));
+                $key .= '_detail';
+            }
+            $context[$key] = self::clean($value);
+        }
+
+        return $record->with(message: self::redact($record->message), context: $context);
     }
 
     private static function clean(mixed $value): mixed
@@ -23,8 +34,6 @@ final readonly class RedactDetails
         return match (true) {
             \is_string($value) => self::redact($value),
             \is_array($value) => array_map(self::clean(...), $value),
-            // Monolog reconnaît les 404 et 405 à la classe de l'exception.
-            $value instanceof HttpExceptionInterface => new HttpException($value->getStatusCode(), self::redact($value->getMessage())),
             $value instanceof \Throwable => [
                 'class' => $value::class,
                 'message' => self::redact($value->getMessage()),
