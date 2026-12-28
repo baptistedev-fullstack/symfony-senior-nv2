@@ -2,7 +2,11 @@
 
 namespace App\Tests\Infrastructure;
 
+use App\Infrastructure\Persistence\ProjectionSchema;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Schema\Schema;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\Event\GenerateSchemaEventArgs;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -41,6 +45,27 @@ final class SchemaTest extends KernelTestCase
             'report_line.category character varying',
             'report_line.cents bigint',
         ], $columns);
+    }
+
+    /**
+     * Les tables sans entité : une colonne non déclarée à Doctrine disparaîtrait à la prochaine migration générée.
+     */
+    public function testTheTablesWithoutEntityAreDeclaredAsInTheDatabase(): void
+    {
+        $event = new GenerateSchemaEventArgs(self::getContainer()->get(EntityManagerInterface::class), new Schema());
+        (new ProjectionSchema())->postGenerateSchema($event);
+
+        $declared = [];
+        foreach ($event->getSchema()->getTables() as $table) {
+            foreach ($table->getColumns() as $column) {
+                $declared[] = $table->getObjectName()->getUnqualifiedName()->getValue().'.'.$column->getObjectName()->getIdentifier()->getValue();
+            }
+        }
+
+        self::assertEqualsCanonicalizing($this->connection->fetchFirstColumn(<<<'SQL'
+            SELECT table_name || '.' || column_name FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name IN ('expense_month', 'report', 'report_line')
+            SQL), $declared);
     }
 
     public function testDeletingAReportDeletesItsLinesOnly(): void
