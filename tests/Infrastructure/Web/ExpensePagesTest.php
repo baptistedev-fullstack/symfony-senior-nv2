@@ -20,7 +20,7 @@ final class ExpensePagesTest extends ExpenseWebTestCase
     use ExpenseActions;
 
     private const UNKNOWN_ID = '01943f2e-7c00-7000-8000-000000000001';
-    private const REFUSED = 'Demande refusée : rechargez la page, puis recommencez.';
+    private const REFUSED = 'Demande refusée : renvoyez le formulaire.';
 
     public function testHomeGoesToTheCurrentMonthInParis(): void
     {

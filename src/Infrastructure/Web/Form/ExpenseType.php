@@ -30,7 +30,8 @@ final class ExpenseType extends AbstractType
     /** Ce qu'on dit d'un champ caché abîmé : seule une page périmée ou modifiée à la main en envoie un. */
     public const STALE_PAGE = 'La page est périmée : rechargez-la, puis recommencez.';
 
-    public const REFUSED_TOKEN = 'Demande refusée : rechargez la page, puis recommencez.';
+    /** La page garde la saisie : la recharger la perdrait. */
+    public const REFUSED_TOKEN = 'Demande refusée : renvoyez le formulaire.';
 
     /** Une version tient dans un entier de la base. */
     public const VERSION = '/^[1-9]\d{0,8}$/D';

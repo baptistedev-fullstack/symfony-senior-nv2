@@ -185,6 +185,7 @@ final class ExpenseController extends AbstractController
      */
     private function usedFormPage(ExpenseInput $input, ExpenseAlreadyRecorded $used, ?ExpenseLine $recorded): Response
     {
+        \assert(null !== $input->day);
         $retry = clone $input;
         $retry->id = Uuid::v7()->toString();
         $form = $this->forms->createNamed('expense', ExpenseType::class, $retry);
@@ -192,7 +193,7 @@ final class ExpenseController extends AbstractController
 
         return $this->formPage(
             $form,
-            Month::containing($recorded->day ?? $retry->day ?? $this->clock->now()),
+            Month::containing($recorded->day ?? $input->day),
             // Supprimée entre-temps, elle n'a plus de page.
             null === $recorded ? null : $this->generateUrl('app_expense_edit', ['id' => $recorded->id]),
             'Voir la dépense enregistrée',
