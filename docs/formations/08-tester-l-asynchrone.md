@@ -15,7 +15,7 @@ Un test ordinaire appelle le code, puis regarde le résultat. Ici, une partie du
 | Le métier modifié exprès | `composer mutation` | Que les tests des règles détectent une erreur |
 | La vraie image, avec de vrais workers | Les scripts `tests/verifier-*.sh` | Les pannes, la charge, l'arrêt et la reprise |
 
-Toutes ces commandes se lancent dans l'image de développement ([README](../../README.md#démarrage-pour-développer)), sauf les scripts, lancés depuis votre terminal.
+Toutes les commandes de cette fiche se lancent dans le [terminal de développement](index.md#deux-terminaux). Celles de Composer passent par l'image : `docker compose run --rm app composer test`. Les scripts se lancent directement, avec `bash`.
 
 Au premier étage, une commande est testée avec deux ports en mémoire. [InMemoryExpenses](../../tests/Support/Memory/InMemoryExpenses.php) garde les dépenses dans un tableau, et [RecordedMonths](../../tests/Support/Memory/RecordedMonths.php) note les mois annoncés. Une fausse base peut mentir : [ExpensesContract](../../tests/Contract/ExpensesContract.php) fait donc passer les mêmes tests à la version en mémoire et à celle de PostgreSQL.
 
@@ -104,7 +104,11 @@ Un test qui passe prouve quelque chose seulement s'il peut échouer. Chaque lign
 | `doctrine_transaction`, dans [messenger.yaml](../../config/packages/messenger.yaml) | `testAFailureAfterSendingLeavesNothing` |
 | `SET TRANSACTION READ ONLY`, dans [ReadOnlyQueries](../../src/Infrastructure/Messaging/ReadOnlyQueries.php) | `testAQueryCannotWrite` |
 
-Essayez-en une, lancez le test avec `vendor/bin/phpunit --filter`, puis remettez le fichier avec `git restore`.
+Pour en essayer une, lancez d'abord le test : il doit réussir. Cassez, relancez, puis remettez le fichier avec `git restore`.
+
+```bash
+docker compose run --rm app vendor/bin/phpunit --filter testTwoOppositeMovesDoNotDeadlock
+```
 
 ### La mutation
 
@@ -120,16 +124,20 @@ Infection ne regarde que `Domain` et `Application`. Le SQL et les verrous sont c
 
 ## La vraie image
 
-Les tests PHP ne disent rien de Docker, du signal d'arrêt ni du délai de reprise. Deux scripts s'en chargent :
+Les tests PHP ne disent rien de Docker, du signal d'arrêt ni du délai de reprise. Trois scripts s'en chargent :
 
+- [verifier-image.sh](../../tests/verifier-image.sh) vérifie les réglages du conteneur, une saisie comptée et l'arrêt du worker ;
 - [verifier-pannes.sh](../../tests/verifier-pannes.sh) arrête puis tue un vrai worker ([fiche 6](06-pannes-et-doublons.md)) ;
 - [verifier-charge.sh](../../tests/verifier-charge.sh) fait envoyer 200 saisies de 1 € par 20 personnes à la fois, sur deux mois, avec deux workers.
 
+Ils essaient une image construite sur votre machine. Pour la charge :
+
 ```bash
+docker build -t senior-nv2-prod .
 bash tests/verifier-charge.sh senior-nv2-prod
 ```
 
-À la fin, il exige des totaux exacts, une file vide et aucun interblocage. Il vérifie aussi que 200 messages sont **passés** par la file : une file vide ne prouve rien si personne n'y a rien mis.
+À la fin, ce script exige des totaux exacts, une file vide et aucun interblocage. Il vérifie aussi que 200 messages sont **passés** par la file : une file vide ne prouve rien si personne n'y a rien mis.
 
 ## À retenir
 

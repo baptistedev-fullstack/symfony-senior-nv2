@@ -53,9 +53,9 @@ L'ordre de ces étapes n'est pas un détail. Les deux sections suivantes disent 
 
 ## La révision avant les dépenses
 
-La révision est le compteur que chaque commande augmente ([fiche 2](02-les-commandes.md#une-seule-transaction)). Le rapport garde celle qu'il a comptée. Si les deux nombres diffèrent, il est en retard.
+La révision est le compteur que chaque commande augmente ([fiche 2](02-les-commandes.md#une-seule-transaction)). Le rapport garde celle qu'il a comptée. Si celle du rapport est plus petite, il est en retard.
 
-Une saisie peut arriver **pendant** le calcul, entre deux lectures. Que se passe-t-il selon l'ordre ?
+Une saisie peut arriver **pendant** le calcul, entre deux lectures, même si elles sont dans une seule transaction. Par défaut, PostgreSQL montre à chaque requête SQL ce qui est validé au moment où elle commence (niveau `READ COMMITTED`). Que se passe-t-il selon l'ordre ?
 
 | Ordre | Saisie arrivée entre les deux lectures | Résultat |
 |---|---|---|
@@ -94,13 +94,13 @@ C'est un **verrou consultatif** de PostgreSQL. Il ne verrouille aucune ligne : c
 
 **Pourquoi pas `SELECT … FOR UPDATE` sur la ligne du mois ?** Les commandes modifient cette ligne pour augmenter la révision. Une saisie devrait donc attendre la fin du calcul. Le verrou consultatif ne gêne que ceux qui le demandent, donc les autres calculs du même mois. Avec `FOR UPDATE`, `testRecordingIsNotBlockedByARunningProjection` échoue (essayé).
 
-Pour voir le verrou manquer, retirez la ligne `pg_advisory_xact_lock`, puis :
+Pour voir le verrou servir, lancez ce test dans le [terminal de développement](index.md#deux-terminaux). Il réussit :
 
 ```bash
 docker compose run --rm app vendor/bin/phpunit --filter testASecondWorkerWaitsForTheMonthLock
 ```
 
-Remettez-la avec `git restore src/Infrastructure/ReadModel/MonthProjector.php`.
+Retirez la ligne `pg_advisory_xact_lock` et relancez : il échoue, car le second worker n'attend plus `advisory`, le verrou du mois, mais `relation`, la table. Remettez la ligne avec `git restore src/Infrastructure/ReadModel/MonthProjector.php`.
 
 ## Remplacer sans trou
 

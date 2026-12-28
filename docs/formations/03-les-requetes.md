@@ -29,13 +29,13 @@ public function __invoke(ListExpenses $query): array
 
 Pas d'entité, pas de port, pas de règle. Une requête SQL, puis de petits objets. `$this->connection` est la connexion de **DBAL**, la couche de Doctrine qui envoie du SQL. L'**ORM**, la couche au-dessus qui relie des classes à des tables, ne sert qu'à l'écriture.
 
-**Pourquoi se passer de l'ORM ici ?** Il charge des objets qu'il surveille, pour enregistrer leurs changements. Une lecture n'a aucun changement à enregistrer.
+**Pourquoi se passer de l'ORM ici ?** Par défaut, il charge des objets qu'il surveille, pour enregistrer leurs changements. Une lecture n'a aucun changement à enregistrer. L'ORM sait aussi rendre des tableaux ou de petits objets, mais il faudrait alors écrire une requête presque identique au SQL : autant écrire le SQL.
 
 **Pourquoi se passer du métier ?** `Expense` protège des règles d'écriture. Pour afficher une dépense déjà enregistrée, il n'y a plus rien à protéger.
 
 ### Des objets de résultat
 
-[ExpenseLine](../../src/Application/Query/ExpenseLine.php) contient ce que la page affiche, et rien de plus. Ces classes sont `readonly` : on les lit, on ne les modifie pas. Elles n'ont pas de méthode qui change ou enregistre quoi que ce soit.
+[ExpenseLine](../../src/Application/Query/ExpenseLine.php) contient ce que la page affiche, plus `id` et `version`, dont les liens et les formulaires ont besoin. Ces classes sont `readonly` : on les lit, on ne les modifie pas. Elles n'ont pas de méthode qui change ou enregistre quoi que ce soit.
 
 `MonthReport` sait quand même calculer : le total, et l'écart avec le mois précédent. Ce sont des calculs d'affichage, faits à la lecture ([fiche 4](04-la-projection.md#lécart-se-calcule-à-la-lecture)).
 
@@ -93,13 +93,13 @@ Une ligne suffit à le brancher, grâce à un attribut nouveau dans Symfony 8.2 
 #[AsMessageMiddleware(bus: 'query.bus')]
 ```
 
-Un handler de lecture qui ferait un `INSERT` recevrait l'erreur « read-only transaction ». [ReadOnlyQueriesTest](../../tests/Infrastructure/ReadOnlyQueriesTest.php) l'essaie avec un handler fautif :
+Un handler de lecture qui ferait un `INSERT` recevrait l'erreur « read-only transaction ». [ReadOnlyQueriesTest](../../tests/Infrastructure/ReadOnlyQueriesTest.php) l'essaie avec un handler fautif. Dans le [terminal de développement](index.md#deux-terminaux) :
 
 ```bash
 docker compose run --rm app vendor/bin/phpunit --filter testAQueryCannotWrite
 ```
 
-Retirez la ligne `SET TRANSACTION READ ONLY` et relancez : le test échoue. Remettez-la avec `git restore src/Infrastructure/Messaging/ReadOnlyQueries.php`.
+Le test réussit. Retirez la ligne `SET TRANSACTION READ ONLY` et relancez : il échoue avec « L'écriture devait être refusée ». Remettez-la avec `git restore src/Infrastructure/Messaging/ReadOnlyQueries.php`.
 
 **Ce que cela ne couvre pas** : une lecture faite hors de `query.bus`. [EntryPointsTest](../../tests/Infrastructure/EntryPointsTest.php) empêche donc les contrôleurs d'ouvrir eux-mêmes une connexion. Deux classes y ont droit, avec une raison : la page de santé, et la commande de reconstruction.
 

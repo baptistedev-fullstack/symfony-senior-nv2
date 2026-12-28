@@ -111,6 +111,8 @@ Une action ou une image désignée par une étiquette peut changer sans préveni
 
 ## Rejouer la CI chez soi
 
+Dans un terminal **sans** la ligne `export` du README, depuis le dossier du projet. Rien d'autre à préparer :
+
 ```bash
 # quality
 docker compose build app

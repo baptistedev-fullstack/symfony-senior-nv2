@@ -9,6 +9,8 @@ Deux fichiers Compose, pour deux usages :
 
 Leurs projets Compose ont deux noms, `senior-nv2` et `senior-nv2-prod` : ils ne partagent ni conteneur ni volume.
 
+Les commandes de cette page se lancent dans le terminal **de production**, celui de la ligne `export` du [README](../README.md#démarrage-avec-limage-publiée). La partie [Le développement](#le-développement) en demande un autre ([deux terminaux](formations/index.md#deux-terminaux)).
+
 ## L'image
 
 Le [Dockerfile](../Dockerfile) a quatre étapes (*stages*). Chacune part d'une autre et n'emporte que ce qu'il lui faut.
@@ -206,7 +208,7 @@ Chaque processus garde sa connexion à la base. Après un redémarrage, ces conn
 
 ## Le développement
 
-Dans [compose.yaml](../compose.yaml), PHP vient de l'étape `dev`. Toute commande passe par lui :
+Dans [compose.yaml](../compose.yaml), PHP vient de l'étape `dev`. Toute commande passe par lui, dans un terminal **sans** la ligne `export`, après le [démarrage pour développer](../README.md#démarrage-pour-développer) :
 
 ```bash
 docker compose run --rm app php bin/console debug:messenger

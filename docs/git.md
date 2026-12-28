@@ -57,6 +57,6 @@ git log --oneline --grep='^fix'
 | `vendor/`, `var/` | Ils se refont avec une commande |
 | `depenses.env` | Les secrets de production. Le [README](../README.md#démarrage-avec-limage-publiée) le crée hors du dépôt |
 
-Les règles sont dans [.gitignore](../.gitignore). Les fichiers [.env](../.env), [.env.dev](../.env.dev) et [.env.test](../.env.test) sont commités : ils ne contiennent que des valeurs de développement, donc publiques. L'image de production refuse leurs valeurs de `APP_SECRET` ([docker.md](docker.md#le-refus-de-démarrer)).
+Les règles des trois premières lignes sont dans [.gitignore](../.gitignore). `depenses.env` n'y est pas : seul son emplacement, hors du dépôt, le protège. Ne le copiez pas dedans. Les fichiers [.env](../.env), [.env.dev](../.env.dev) et [.env.test](../.env.test) sont commités : ils ne contiennent que des valeurs de développement, donc publiques. L'image de production refuse leurs valeurs de `APP_SECRET` ([docker.md](docker.md#le-refus-de-démarrer)).
 
 Un secret commité par erreur reste dans l'historique, même supprimé ensuite. Il faut le remplacer, pas seulement l'effacer.

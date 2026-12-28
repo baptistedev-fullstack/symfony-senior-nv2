@@ -94,7 +94,7 @@ _instanceof:
         tags: [{ name: messenger.message_handler, bus: command.bus }]
 ```
 
-Pour voir le résultat :
+Pour voir le résultat, dans le [terminal de développement](index.md#deux-terminaux) :
 
 ```bash
 docker compose run --rm app php bin/console debug:messenger
@@ -112,13 +112,13 @@ Une **transaction** est une suite d'écritures que la base applique en entier, o
 
 **C'est possible parce que la file est dans la même base.** Avec un autre serveur de messages, comme RabbitMQ, il y aurait deux systèmes à mettre d'accord : un arrêt entre les deux enregistrerait la dépense sans message, ou l'inverse ([fiche 9](09-defendre-ce-choix.md#et-avec-rabbitmq-)).
 
-Pour voir le test échouer, retirez la ligne `middleware: [doctrine_transaction]` de `config/packages/messenger.yaml`, puis :
+Pour voir ce que cette ligne apporte, lancez d'abord ce test dans le [terminal de développement](index.md#deux-terminaux). Il réussit :
 
 ```bash
 docker compose run --rm app vendor/bin/phpunit --filter testAFailureAfterSendingLeavesNothing
 ```
 
-Ce [test](../../tests/Infrastructure/WriteTransactionTest.php) provoque une panne juste après l'envoi du message, et cherche ce qui reste. Remettez ensuite le fichier : `git restore config/packages/messenger.yaml`.
+Ce [test](../../tests/Infrastructure/WriteTransactionTest.php) provoque une panne juste après l'envoi du message, et cherche ce qui reste. Retirez la ligne `middleware: [doctrine_transaction]` de `config/packages/messenger.yaml` et relancez : le test échoue, car il trouve une dépense là où il n'en attendait aucune. Remettez ensuite le fichier : `git restore config/packages/messenger.yaml`.
 
 ## L'identifiant est choisi par l'appelant
 

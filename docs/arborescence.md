@@ -30,7 +30,7 @@ Ce que chaque couche a le droit d'utiliser, dans [deptrac.yaml](../deptrac.yaml)
 | `Application` | `Domain`, `Clock` |
 | `Infrastructure` | `Domain`, `Application`, `Clock`, `Vendor` |
 
-`Clock` est l'horloge standard de PHP (`Psr\Clock`), `Vendor` toutes les autres bibliothèques. Pour voir une faute refusée, dans une copie jetable du code :
+`Clock` est l'horloge standard de PHP (`Psr\Clock`), `Vendor` toutes les autres bibliothèques. Pour voir une faute refusée, dans une copie jetable du code, lancez ce script dans le [terminal de développement](formations/index.md#deux-terminaux) :
 
 ```bash
 bash tests/verifier-architecture.sh

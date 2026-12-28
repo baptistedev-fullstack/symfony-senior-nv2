@@ -23,7 +23,9 @@ Les dépenses sont réparties sur dix ans. Un million, c'est plus de 270 dépens
 - à un million, l'écart est grand (environ 35 fois pour le mois), et pourtant le `GROUP BY` reste **sous 30 millisecondes**, même pour une année ;
 - la durée de la projection ne dépend presque pas du nombre de dépenses. C'est sa vraie qualité.
 
-**Ce qu'ils ne disent pas :** le temps du réseau, de PHP et de la page, ni ce qui se passe quand beaucoup de personnes lisent en même temps. Sur votre machine, ils seront différents :
+**Comment ils sont pris :** le premier essai n'est pas compté, donc les données sont déjà en mémoire. « Recalcul d’un mois » est le même travail que `MonthProjector`, écrit en SQL dans [mesure.sql](../../tests/mesure/mesure.sql) : ce n'est pas la classe PHP elle-même.
+
+**Ce qu'ils ne disent pas :** le temps du réseau, de PHP et de la page, ni ce qui se passe quand beaucoup de personnes lisent en même temps. Sur votre machine, ils seront différents. Pour mesurer, dans le [terminal de développement](index.md#deux-terminaux) :
 
 ```bash
 bash tests/mesure/mesurer.sh
@@ -95,7 +97,7 @@ L'ancien rapport reste affiché, entier, avec l'avis de retard. Le message est r
 
 ### Et deux workers en même temps ?
 
-Deux mois différents avancent en parallèle. Pour le même mois, le second attend le verrou, puis s'arrête s'il n'y a plus rien à compter ([fiche 4](04-la-projection.md#le-verrou-du-mois)). Le script de charge le fait avec 200 saisies et deux workers.
+Deux mois différents avancent en parallèle. Pour le même mois, le second attend le verrou, puis s'arrête s'il n'y a plus rien à compter ([fiche 4](04-la-projection.md#le-verrou-du-mois)). Le script de charge le fait avec 200 saisies et deux workers. Pour en lancer deux, dans le [terminal de production](index.md#deux-terminaux) :
 
 ```bash
 docker compose up -d --wait --scale worker=2
@@ -107,7 +109,9 @@ Trois preuves : des totaux écrits à la main, des courses provoquées avec des 
 
 ### Qu'est-ce qui lâcherait en premier avec cent fois plus de monde ?
 
-La ligne de révision du mois : toutes les saisies d'un même mois y passent une par une. L'étape d'après serait une ligne par personne et par mois, ce qui demande d'abord des comptes. Ensuite viendrait le recalcul, un par saisie : on pourrait regrouper les messages d'un même mois.
+Je ne l'ai pas mesuré. Mon hypothèse, d'après le code : la ligne de révision du mois, car toutes les saisies d'un même mois y passent une par une. L'étape d'après serait une ligne par personne et par mois, ce qui demande d'abord des comptes.
+
+Le recalcul, lui, se regroupe déjà tout seul. Si 50 messages attendent pour mars, le premier compte tout, et les autres s'arrêtent à la révision (essayé : 50 saisies, un seul calcul).
 
 ## Quand s'en passer
 

@@ -93,18 +93,18 @@ Elle est dans `src/Migrations/`, réglé par [doctrine_migrations.yaml](../confi
 
 ## Regarder dans la base
 
-Avec le projet de développement, une fois les migrations jouées :
+Dans le [terminal de production](formations/index.md#deux-terminaux), où le site tourne et contient une dépense :
 
 ```bash
 docker compose exec database psql -U app -d app -c '\d report_line'
 ```
 
-Pour voir d'un coup les mois en retard :
+Pour voir d'un coup les mois en retard. Aucune ligne : tout est à jour.
 
 ```bash
 docker compose exec database psql -U app -d app -c 'SELECT m.month, m.revision AS voulue, r.revision AS comptee FROM expense_month m LEFT JOIN report r USING (month) WHERE r.revision IS DISTINCT FROM m.revision'
 ```
 
-La base de développement s'appelle `app`, celle des tests `app_test`.
+Les mêmes commandes marchent en développement, une fois les migrations jouées. La base de développement s'appelle aussi `app`, celle des tests `app_test`.
 
 **Lire, oui. Écrire, non.** Une dépense modifiée en SQL n'augmente pas la révision : la page dirait « à jour » avec un ancien total ([fiche 7](formations/07-reconstruire.md#quand-force-est-nécessaire)).

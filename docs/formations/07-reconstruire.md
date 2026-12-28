@@ -4,7 +4,7 @@ Une projection se calcule à partir d'autres données. On peut donc la jeter et 
 
 ## La commande
 
-Un mois, ou tous :
+Un mois, ou tous. Dans le [terminal de production](index.md#deux-terminaux), en remplaçant `2027-03` par un mois où vous avez une dépense :
 
 ```bash
 docker compose exec app php bin/console app:reports:rebuild 2027-03
@@ -45,24 +45,37 @@ La révision dit « j'ai compté tous les changements ». Elle ne dit pas « j'a
 
 Le troisième cas est testé par `testARebuildRepairsAWrongReport`, dans [ProjectionTest](../../tests/Infrastructure/ProjectionTest.php) : un total est faussé en base, un message ordinaire ne le voit pas, un message avec `force` le répare.
 
-Le dernier cas a été essayé à la main : la page affichait l'ancien total et « à jour ». **La page ne connaît que les changements annoncés.** Ne modifiez donc pas la table `expense` en SQL, ou reconstruisez ensuite.
+Le dernier cas a été essayé à la main : la page affichait l'ancien total et « à jour ». **La page ne connaît que les changements annoncés.** Ne modifiez donc pas la table `expense` en SQL, ou reconstruisez ensuite. La reconstruction ne voit que les mois déjà utilisés : une dépense ajoutée en SQL dans un mois neuf lui échapperait.
 
 ## Tout perdre, tout refaire
 
-Essayez, avec l'image de production ou une base de développement. Supprimer un rapport supprime aussi ses lignes :
+Essayez, dans le [terminal de production](index.md#deux-terminaux). Supprimer un rapport supprime aussi ses lignes :
 
 ```bash
 docker compose exec database psql -U app -d app -c 'DELETE FROM report'
 ```
 
-La page d'un mois utilisé dit « Rapport en préparation ». Reconstruisez avec `--all` : les totaux reviennent.
+La page d'un mois utilisé dit « Rapport en préparation ». Reconstruisez avec `--all`, comme plus haut : les totaux reviennent.
 
 Le test `testADeletedProjectionIsRebuiltIdentically` fait la même chose et compare. **Identique ne suffit pas** : un calcul faux, refait deux fois, donne deux fois le même résultat faux. Le test compare donc aussi à des totaux écrits à la main ([fiche 8](08-tester-l-asynchrone.md#des-totaux-écrits-à-la-main)).
 
 ## Ce qu'on ne peut pas refaire
 
-- **La table des révisions.** `expense_month` appartient à l'écriture. Sans elle, l'application croit qu'aucun mois n'a servi : la page affiche zéro, et la commande ne trouve aucun mois (essayé). Il faudrait la réécrire à partir des dépenses, en SQL.
-- **Un ancien rapport.** Corriger une dépense remplace son ancienne valeur. Personne ne peut demander « le rapport de mars, tel qu'il était le 5 avril ». Il faudrait garder tous les changements : c'est l'*event sourcing* ([fiche 9](09-defendre-ce-choix.md#pourquoi-pas-levent-sourcing-)).
+- **La table des révisions.** `expense_month` appartient à l'écriture. Sans elle, l'application croit qu'aucun mois n'a servi : la page affiche zéro, et la commande ne trouve aucun mois (essayé). Voir [plus bas](#réparer-les-révisions).
+- **Un ancien rapport.** Corriger une dépense remplace son ancienne valeur. Personne ne peut demander « le rapport de mars, tel qu'il était le 5 avril ». Il faudrait garder des copies datées, ou l'historique des changements. L'*event sourcing* va plus loin : il fait de cet historique la source de vérité ([fiche 9](09-defendre-ce-choix.md#pourquoi-pas-levent-sourcing-)).
+
+### Réparer les révisions
+
+Il est tentant de réécrire chaque révision à 1. **Seul, ce geste est un piège.** Un ancien rapport porte peut-être la révision 50. Comme 1 est plus petit que 50, la page le dit « à jour », même s'il lui manque une saisie, jusqu'au prochain calcul de ce mois (essayé).
+
+Il faut donc supprimer aussi les rapports, dans la même transaction, puis tout reconstruire :
+
+```bash
+docker compose exec database psql -U app -d app -c "BEGIN; DELETE FROM report; INSERT INTO expense_month SELECT DISTINCT date_trunc('month', day)::date, 1 FROM expense ON CONFLICT DO NOTHING; COMMIT"
+docker compose exec app php bin/console app:reports:rebuild --all
+```
+
+Sans rapport, il n'y a plus rien à comparer à tort : la page dit « en préparation » jusqu'au nouveau calcul. Pour l'essayer, videz d'abord la table avec `DELETE FROM expense_month`, comme les rapports plus haut.
 
 ## Pendant une reconstruction
 
@@ -72,5 +85,5 @@ Le site reste ouvert. Chaque mois est remplacé d'un coup, et les saisies n'atte
 
 - Une projection se jette et se refait. Les révisions et les dépenses, non.
 - La reconstruction passe par le même worker et le même code que le reste.
-- `force` sert quand le calcul a changé, pas les données.
+- `force` sert quand le rapport est faux alors que sa révision est la bonne : calcul corrigé, nouvelle forme, ou données changées sans commande.
 - « Refait à l'identique » ne prouve pas « juste ».

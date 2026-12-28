@@ -149,6 +149,7 @@ final class DocsConsistencyTest extends KernelTestCase
 
     // --- Ce qu'un lecteur ne doit pas trouver.
 
+    /** Blocs de code compris : un exemple de terminal peut montrer un chemin ou une adresse. */
     public function testDocsHideWhatOnlyMattersToTheAuthor(): void
     {
         $patterns = [
@@ -166,7 +167,7 @@ final class DocsConsistencyTest extends KernelTestCase
         $found = [];
         foreach ($this->markdownFiles() as $file) {
             foreach ($patterns as $pattern => $label) {
-                if (1 === preg_match($pattern, $this->withoutFences($file), $match)) {
+                if (1 === preg_match($pattern, self::contents($file), $match)) {
                     $found[] = \sprintf('%s : %s (« %s »)', $this->fromRoot($file), $label, $match[0]);
                 }
             }

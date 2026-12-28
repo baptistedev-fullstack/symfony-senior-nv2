@@ -74,13 +74,13 @@ Le pire moment pour un retard est juste après une saisie : « j'ai cliqué, et 
 
 ## Essayer
 
-Avec l'image de production, dans le terminal du [README](../../README.md#démarrage-avec-limage-publiée) :
+Dans le [terminal de production](index.md#deux-terminaux), avec au moins une dépense déjà comptée ce mois-ci :
 
 ```bash
 docker compose stop worker
 ```
 
-Ajoutez une dépense. Elle est dans la liste. Le rapport du mois annonce le retard, avec ses anciens totaux. Puis :
+Ajoutez une dépense du même mois. Elle est dans la liste. Le rapport du mois annonce le retard, avec ses anciens totaux. Puis :
 
 ```bash
 docker compose start worker

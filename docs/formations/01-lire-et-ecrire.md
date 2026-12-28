@@ -13,7 +13,7 @@ L'écriture porte sur **une** dépense et beaucoup de règles. La lecture porte 
 
 Un **modèle** est la forme que le code donne aux données : des classes, et les tables derrière. Dans une application Symfony habituelle, une seule entité `Expense` servirait à tout : au formulaire, à la liste, au rapport.
 
-C'est simple, et c'est souvent le bon choix. La gêne arrive quand les deux besoins tirent dans des sens opposés. Pour un rapport, il faudrait charger des centaines d'objets faits pour être modifiés, alors qu'on veut six nombres.
+C'est simple, et c'est souvent le bon choix. La gêne arrive quand les deux besoins tirent dans des sens opposés. Pour un rapport, charger des centaines d'objets faits pour être modifiés serait du gâchis, alors qu'on veut six nombres. On écrit donc à part une requête qui additionne dans la base : c'est déjà un début de modèle de lecture.
 
 ## Deux modèles
 

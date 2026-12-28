@@ -11,7 +11,7 @@ Un système asynchrone fait une partie du travail **plus tard**, dans un autre p
 | Worker tué pendant un calcul | L'ancien rapport reste entier. Le message est repris après environ 70 secondes | Le même script |
 | Échecs répétés | Le message est gardé dans la file `failed`, la page annonce toujours le retard | Essayé à la main, [plus bas](#les-échecs-répétés) |
 
-Le script lance la vraie image et tue un vrai worker. Il dure environ une minute et demie :
+Le script lance la vraie image et tue un vrai worker. Il dure environ une minute et demie. Dans le [terminal de développement](index.md#deux-terminaux) :
 
 ```bash
 docker build -t senior-nv2-prod .
@@ -58,7 +58,7 @@ async:
 
 **Pourquoi le second réglage ?** Un worker inactif dort jusqu'au signal que PostgreSQL envoie à l'arrivée d'un message. Or un message abandonné n'arrive pas : il est déjà là, donc aucun signal ne part. Seul un réveil régulier le trouve. Régler `redeliver_timeout` sans `get_notify_timeout` laisserait le worker dormir jusqu'à une minute de plus.
 
-**Pourquoi ne pas mettre 5 secondes ?** Un calcul plus long que ce délai serait repris par un second worker alors que le premier travaille encore. Le verrou et la révision rendent ce doublon inoffensif, mais le travail serait fait pour rien.
+**Pourquoi ne pas mettre 5 secondes ?** Un calcul plus long que ce délai serait repris par un second worker alors que le premier travaille encore. Le verrou et la révision rendent ce doublon inoffensif : il attend, puis s'arrête à la révision. Mais un worker attendrait pour rien, au lieu de s'occuper d'un autre mois.
 
 Pendant l'attente, la page montre l'ancien rapport entier et annonce le retard. La transaction du worker mort n'a pas été validée : rien de son travail n'est visible.
 
@@ -77,16 +77,16 @@ Sans cela, chaque mise à jour pourrait coûter 70 secondes de retard.
 
 Le worker est vivant, mais le calcul échoue : la base est saturée, ou le code a un bug. Messenger essaie de nouveau, en attendant de plus en plus : 1, 3, 9, 27 et 81 secondes, à 10 % près. Une panne passagère a donc environ deux minutes pour se résoudre.
 
-Au sixième échec, le message va dans une seconde file, `failed`. Il n'est pas perdu, mais personne ne le reprendra tout seul.
+Au sixième échec, le message va dans une seconde file, `failed`. Il n'est pas perdu, mais personne ne le reprendra tout seul. Pour regarder, dans le [terminal de production](index.md#deux-terminaux) :
 
 ```bash
 docker compose exec worker php bin/console messenger:stats
 docker compose exec worker php bin/console messenger:failed:show
 ```
 
-Pour l'essayer, nous avons renommé la table `report` pendant deux minutes. Le message est arrivé dans `failed` après 116 secondes. La page a continué d'annoncer le retard.
+Sans échec, la file est vide. Pour en provoquer un, nous avons renommé la table `report` pendant deux minutes. Le message est arrivé dans `failed` après 116 secondes. La page a continué d'annoncer le retard.
 
-**Réparer**, une fois la cause corrigée : demander un nouveau calcul du mois ([fiche 7](07-reconstruire.md)), puis retirer le message gardé. Il ne contient qu'un mois, donc rien n'est perdu en le supprimant. Remplacez `24` par le numéro que montre `messenger:failed:show`.
+**Réparer**, une fois la cause corrigée : demander un nouveau calcul du mois ([fiche 7](07-reconstruire.md)), puis retirer le message gardé. Il ne contient qu'un mois, donc rien n'est perdu en le supprimant. Remplacez `2027-03` par le mois touché, et `24` par le numéro que montre `messenger:failed:show`.
 
 ```bash
 docker compose exec app php bin/console app:reports:rebuild 2027-03

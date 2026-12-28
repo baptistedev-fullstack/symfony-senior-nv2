@@ -28,6 +28,19 @@ Ce niveau apprend à **séparer l'écriture et la lecture**, à vivre avec le re
 
 Les fiches 1 à 4 suivent une dépense, de la saisie au rapport. Les fiches 5 à 7 traitent de ce qui peut mal se passer. La fiche 8 donne les preuves, et la fiche 9 remet tout en question.
 
+## Deux terminaux
+
+Les fiches proposent des commandes à essayer. Elles ne marchent pas toutes au même endroit. Ouvrez deux terminaux, tous les deux dans le dossier du projet :
+
+| Terminal | Pour les fiches | Ce qui doit être prêt |
+|---|---|---|
+| **De production** | 5, 6, 7, et la fin de la 9 | Les étapes 1 à 5 du [démarrage avec l'image publiée](../../README.md#démarrage-avec-limage-publiée) : la ligne `export` est faite, le site tourne et contient une dépense |
+| **De développement** | 2, 3, 4, 8, le script de la 6 et la mesure de la 9 | **Sans** la ligne `export`. Les commandes du [démarrage pour développer](../../README.md#démarrage-pour-développer), jusqu'à un premier `composer test` réussi |
+
+Les deux peuvent tourner ensemble : ils n'ont ni les mêmes conteneurs, ni la même base.
+
+**Le premier `composer test` compte** : il crée la base des tests. Sans elle, un test échoue avec « database "app_test" does not exist », et vous pourriez croire que votre expérience a réussi. Avant de casser quelque chose, lancez donc le test une fois : il doit passer.
+
 ## Le trajet d'une dépense
 
 Une personne envoie le formulaire. Tout ce qui est avant la réponse 303 se passe pendant qu'elle attend. Le reste se passe à côté.
