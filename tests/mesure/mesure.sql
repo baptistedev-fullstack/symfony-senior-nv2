@@ -38,13 +38,32 @@ CREATE MATERIALIZED VIEW totaux AS
 SELECT date_trunc('month', day)::date AS month, category, sum(cents) AS cents FROM expense GROUP BY 1, 2;
 VACUUM ANALYZE expense, expense_month, report, report_line, totaux;
 
-CALL mesurer('mois, GROUP BY', $$SELECT category, sum(cents) FROM expense
-    WHERE day >= '2024-03-01' AND day < '2024-04-01' GROUP BY category$$);
-CALL mesurer('mois, projection', $$SELECT category, cents FROM report_line WHERE month = '2024-03-01'$$);
-CALL mesurer('année, GROUP BY', $$SELECT date_trunc('month', day), sum(cents) FROM expense
-    WHERE day >= '2024-01-01' AND day < '2025-01-01' GROUP BY 1$$);
-CALL mesurer('année, projection', $$SELECT month, sum(cents) FROM report_line
-    WHERE month BETWEEN '2024-01-01' AND '2024-12-01' GROUP BY month$$);
+-- Les deux projections sont les requêtes de ViewReportHandler et de ViewYearHandler, à la valeur près : MeasuredQueriesTest
+-- le vérifie. Elles lisent aussi l'état de chaque rapport, dont un GROUP BY n'a pas besoin : il est toujours à jour.
+-- La page d'un mois montre l'écart avec le mois précédent : elle lit deux mois.
+CALL mesurer('mois, GROUP BY', $$
+    SELECT day >= '2024-03-01' AS asked, category, SUM(cents) AS cents
+    FROM expense
+    WHERE day >= '2024-02-01' AND day < '2024-04-01'
+    GROUP BY 1, 2$$);
+CALL mesurer('mois, projection', $$
+    SELECT m.month = CAST('2024-03-01' AS date) AS asked, m.revision AS wanted, r.revision AS have, r.computed_at, l.category, l.cents
+    FROM expense_month m
+    LEFT JOIN report r ON r.month = m.month
+    LEFT JOIN report_line l ON l.month = r.month
+    WHERE m.month IN (CAST('2024-03-01' AS date), CAST(CAST('2024-03-01' AS date) - INTERVAL '1 month' AS date))$$);
+CALL mesurer('année, GROUP BY', $$
+    SELECT to_char(date_trunc('month', day), 'YYYY-MM'), SUM(cents) AS cents
+    FROM expense
+    WHERE day >= '2024-01-01' AND day < '2025-01-01'
+    GROUP BY date_trunc('month', day)$$);
+CALL mesurer('année, projection', $$
+    SELECT to_char(m.month, 'YYYY-MM'), m.revision AS wanted, r.revision AS have, CAST(COALESCE(SUM(l.cents), 0) AS bigint) AS cents
+    FROM expense_month m
+    LEFT JOIN report r ON r.month = m.month
+    LEFT JOIN report_line l ON l.month = r.month
+    WHERE m.month BETWEEN '2024-01-01' AND '2024-12-01'
+    GROUP BY m.month, r.month$$);
 -- Le travail de MonthProjector : verrou, révision, somme, remplacement du rapport.
 CALL mesurer('recalcul', $$
     SELECT pg_advisory_xact_lock(7201, 202403);

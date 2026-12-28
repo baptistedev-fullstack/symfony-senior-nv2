@@ -44,7 +44,7 @@ preparer() { # nom du projet, image
 }
 
 nettoyer() {
-    local code=$? filtre="label=com.docker.compose.project=$projet"
+    local code=$? arret reste filtre="label=com.docker.compose.project=$projet"
     trap - EXIT
     trap '' INT TERM HUP
     set +e
@@ -54,8 +54,12 @@ nettoyer() {
     fi
     docker rm -f "$projet-essai" > /dev/null 2>&1
     dc down -v --remove-orphans > "$dossier/arret" 2>&1
-    if [ -n "$(docker ps -aq --filter "$filtre")$(docker volume ls -q --filter "$filtre")$(docker network ls -q --filter "$filtre")" ]; then
-        echo "ÉCHEC : il reste des éléments du projet $projet." >&2
+    arret=$?
+    # Trois listes vides ne prouvent rien si Docker ne répond plus : chaque commande doit aussi réussir.
+    reste="$(docker ps -aq --filter "$filtre" && docker volume ls -q --filter "$filtre" && docker network ls -q --filter "$filtre")" \
+        || reste='liste impossible à lire'
+    if [ "$arret" -ne 0 ] || [ -n "$reste" ]; then
+        echo "ÉCHEC : le nettoyage du projet $projet n'est pas sûr : docker compose down, code $arret ; reste : ${reste:-rien}" >&2
         cat "$dossier/arret" >&2
         [ "$code" -ne 0 ] || code=1
     fi

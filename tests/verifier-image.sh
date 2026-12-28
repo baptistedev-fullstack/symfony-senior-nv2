@@ -108,12 +108,17 @@ verifier 'chaque processus refuse' '100 400' "$(curl --silent --parallel --outpu
 demander "/depenses/$mois" --header "Host: localhost:${site##*:}"
 verifier 'localhost est accepté' 200 "$statut"
 
-echo '== Arrêt du worker'
+echo '== Mémoire et arrêt du worker'
+# Au-delà de la limite de PHP, le worker s'arrêterait sur une erreur, au milieu d'un calcul.
+limites="$(dc exec -T worker php -r '
+    preg_match("/--memory-limit=(\w+)/", strtr((string) file_get_contents("/proc/1/cmdline"), "\0", " "), $worker);
+    echo ini_parse_quantity($worker[1]) < ini_parse_quantity(ini_get("memory_limit")) ? "avant PHP" : "trop tard", " : $worker[1], ", ini_get("memory_limit");')"
+verifier 'le worker s’arrête avant de manquer de mémoire' 'avant PHP : 96M, 128M' "$limites"
 ouvrier="$(dc ps -q worker)"
 debut=$SECONDS
-docker stop -t 10 "$ouvrier" > /dev/null
+docker stop "$ouvrier" > /dev/null
 duree=$((SECONDS - debut))
-# Sans pcntl, il n'entendrait pas la demande : Docker le tuerait après 10 s, avec le code 137.
+# Sans pcntl, il n'entendrait pas la demande : Docker le tuerait après 30 s, avec le code 137.
 [ "$duree" -lt 5 ] || echec 'le worker tarde à s’arrêter' "durée : $duree s"
 verifier 'le worker s’arrête de lui-même' 'exited 0' "$(docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$ouvrier")"
 echo "OK : arrêté en $duree s"
@@ -162,9 +167,9 @@ dc logs --no-color >> "$dossier/journaux"
 verifier 'journal de PostgreSQL : les deux refus' 2 "$(grep '^database' "$dossier/journaux" | grep -c 'violates check constraint "refus_essai"')"
 contient 'journal de Symfony : le refus' 'refus_essai' "$(grep '^app' "$dossier/journaux" | grep '"channel":"request"' || true)"
 contient 'journal de Caddy : la page inconnue, sans ses paramètres' '"uri":"/inconnue"' "$(grep '"logger":"http.log.access"' "$dossier/journaux" || true)"
-for secret in phyrine "$centimes" "$montant" 98765.43 Referer '"remote_ip"'; do
+for secret in phyrine "$centimes" "$montant" 98765.43 Referer '"remote_ip"' "$APP_SECRET" "$POSTGRES_PASSWORD"; do
     ! grep -qiF -- "$secret" "$dossier/journaux" || echec "« $secret » est dans les journaux" "$(grep -iF -m 1 -- "$secret" "$dossier/journaux")"
 done
-echo "OK : ni libellé, ni montant, ni Referer, ni adresse IP dans $(wc -l < "$dossier/journaux" | tr -d ' ') lignes"
+echo "OK : ni libellé, ni montant, ni Referer, ni adresse IP, ni secret dans $(wc -l < "$dossier/journaux" | tr -d ' ') lignes"
 
 echo "Image vérifiée en $SECONDS s."

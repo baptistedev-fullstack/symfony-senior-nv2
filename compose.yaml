@@ -44,7 +44,8 @@ services:
       # Docker choisit un port libre : 5432 appartient à un autre projet.
       - "127.0.0.1::5432"
     healthcheck:
-      test: ["CMD", "pg_isready", "-d", "app", "-U", "app"]
+      # Par le réseau : par le socket, la base répondrait pendant son initialisation, avant d'ouvrir son port.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-d", "app", "-U", "app"]
       interval: 2s
       timeout: 5s
       retries: 30

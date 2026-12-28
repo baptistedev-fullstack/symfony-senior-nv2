@@ -70,12 +70,14 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # Recalcule les rapports. Il s'arrête de lui-même chaque heure, ou au-delà de 128 Mo, et Docker le relance :
-  # un processus PHP qui vit longtemps ne garde ainsi rien indéfiniment.
+  # Recalcule les rapports. Il s'arrête de lui-même chaque heure, ou au-delà de 96 Mo, et Docker le relance : un
+  # processus PHP qui vit longtemps ne garde ainsi rien indéfiniment. À 128 Mo, PHP s'arrêterait sur une erreur.
   worker:
     <<: *image
-    command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=128M"]
+    command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=96M"]
     restart: unless-stopped
+    # Le temps de finir le calcul en cours. Sans valeur, le délai dépend de la machine.
+    stop_grace_period: 30s
     # À la place du contrôle de l'image, qui interroge le port 8080 : l'application démarre et lit la file.
     healthcheck:
       test: ["CMD", "php", "bin/console", "messenger:stats", "async"]

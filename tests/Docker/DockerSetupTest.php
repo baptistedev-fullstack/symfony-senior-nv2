@@ -59,10 +59,41 @@ final class DockerSetupTest extends TestCase
     {
         $worker = $this->services('compose.prod.yaml')['worker'];
 
-        self::assertSame(['php', 'bin/console', 'messenger:consume', 'async', '--time-limit=3600', '--memory-limit=128M'], $worker['command']);
+        self::assertSame(['php', 'bin/console', 'messenger:consume', 'async', '--time-limit=3600', '--memory-limit=96M'], $worker['command']);
         self::assertSame('unless-stopped', $worker['restart']);
+        self::assertSame('30s', $worker['stop_grace_period']);
         // Celui de l'image interroge le port 8080, que le worker n'ouvre pas.
         self::assertSame(['CMD', 'php', 'bin/console', 'messenger:stats', 'async'], $worker['healthcheck']['test']);
+    }
+
+    /**
+     * Au-delà de sa propre limite, PHP s'arrête sur une erreur, au milieu d'un calcul : le worker doit finir avant.
+     */
+    public function testTheWorkerStopsBeforePhpRunsOutOfMemory(): void
+    {
+        $command = implode(' ', $this->services('compose.prod.yaml')['worker']['command']);
+        if (1 !== preg_match('/--memory-limit=(\d+M)/', $command, $worker)) {
+            self::fail('Le worker n’a pas de limite de mémoire.');
+        }
+        // Les deux fichiers que le Dockerfile installe dans l'image, dans l'ordre où PHP les lit.
+        $php = parse_ini_file(getenv('PHP_INI_DIR').'/php.ini-production', scanner_mode: \INI_SCANNER_RAW) ?: [];
+        $php = (parse_ini_file(self::ROOT.'/docker/php-prod.ini', scanner_mode: \INI_SCANNER_RAW) ?: []) + $php;
+
+        self::assertArrayHasKey('memory_limit', $php);
+        self::assertLessThan(ini_parse_quantity($php['memory_limit']), ini_parse_quantity($worker[1]));
+    }
+
+    /**
+     * Par le socket, une base neuve répondrait pendant son initialisation, avant d'ouvrir son port.
+     */
+    #[TestWith(['compose.yaml'])]
+    #[TestWith(['compose.prod.yaml'])]
+    public function testTheDatabaseIsReadyOnlyWhenItsPortIsOpen(string $file): void
+    {
+        self::assertSame(
+            ['CMD', 'pg_isready', '-h', '127.0.0.1', '-d', 'app', '-U', 'app'],
+            $this->services($file)['database']['healthcheck']['test'],
+        );
     }
 
     /**

@@ -21,10 +21,11 @@ case "$(uname -s)" in
     Darwin) puce="$(sysctl -n machdep.cpu.brand_string)" ;;
     *) puce="$(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -n 1)" ;;
 esac
-echo '| Dépenses | Mois, `GROUP BY` | Mois, projection | Année, `GROUP BY` | Année, projection | Recalcul d’un mois | `REFRESH` de la vue |'
+echo '| Dépenses | Page du mois, `GROUP BY` | Page du mois, projection | Page de l’année, `GROUP BY` | Page de l’année, projection | Recalcul d’un mois | `REFRESH` de la vue |'
 echo '|---|---|---|---|---|---|---|'
 cat "$dossier/lignes"
 echo
 docker="$(docker info --format '{{.NCPU}} {{.MemTotal}} {{.ServerVersion}}' | awk '{ printf "Docker %s avec %d processeurs et %.1f Go", $3, $1, $2 / 1e9 }')"
 echo "Le $(date +%Y-%m-%d), ${puce:-processeur inconnu}, $docker," \
-    "PostgreSQL $(sql 'SHOW server_version'). Médiane de cinq, dans PostgreSQL seul : ni réseau ni PHP."
+    "PostgreSQL $(sql 'SHOW server_version'). Médiane de cinq, dans PostgreSQL seul : ni réseau ni PHP." \
+    'La projection est la vraie requête de la page, état des rapports compris. La page du mois lit aussi le mois précédent.'
