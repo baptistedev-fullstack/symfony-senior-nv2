@@ -95,7 +95,7 @@ docker compose exec worker php bin/console messenger:failed:remove 24 --force
 
 Une nouvelle saisie dans ce mois réparerait aussi le rapport : son message fait recalculer tout le mois.
 
-Un message que l'on ne pourra jamais traiter, comme un mois écrit `2027-13`, va dans `failed` dès le premier échec. [ProjectMonthHandler](../../src/Infrastructure/Messaging/ProjectMonthHandler.php) le dit à Messenger avec `UnrecoverableMessageHandlingException`.
+Un message que l'on ne pourra jamais traiter, comme un mois écrit `2027-13`, suit le même chemin : environ deux minutes de tentatives inutiles, puis `failed`. On pourrait l'y envoyer tout de suite, avec l'exception `UnrecoverableMessageHandlingException` de Messenger. Mais un message ainsi marqué serait **supprimé** au premier rejeu avec `messenger:failed:retry`. [ProjectMonthHandler](../../src/Infrastructure/Messaging/ProjectMonthHandler.php) préfère attendre et ne rien perdre.
 
 ## Ce que le contrôle de santé ne dit pas
 

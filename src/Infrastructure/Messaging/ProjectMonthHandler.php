@@ -6,7 +6,6 @@ use App\Application\Projection\MonthChanged;
 use App\Domain\Month;
 use App\Infrastructure\ReadModel\MonthProjector;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
-use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 
 #[AsMessageHandler(bus: 'event.bus')]
 final readonly class ProjectMonthHandler
@@ -17,13 +16,8 @@ final readonly class ProjectMonthHandler
 
     public function __invoke(MonthChanged $message): void
     {
-        try {
-            $month = Month::fromString($message->month);
-        } catch (\InvalidArgumentException $error) {
-            // Recommencer n'y changerait rien : le message va tout de suite dans « failed ».
-            throw new UnrecoverableMessageHandlingException($error->getMessage(), previous: $error);
-        }
-
-        $this->projector->project($month, $message->force);
+        // Un mois illisible échoue comme une panne. Avec UnrecoverableMessageHandlingException, il irait plus vite dans
+        // « failed », mais Messenger le supprimerait au premier rejeu.
+        $this->projector->project(Month::fromString($message->month), $message->force);
     }
 }

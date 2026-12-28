@@ -160,18 +160,31 @@ final class ProjectionTest extends KernelTestCase
     }
 
     /**
-     * Recommencer ne le rendrait pas lisible : il va dans « failed » dès le premier échec, sans arrêter le worker.
+     * Recommencer ne le rendra pas lisible, mais ne doit ni arrêter le worker, ni perdre le message.
      */
     #[DataProvider('unreadableMonths')]
-    public function testAnUnreadableMonthIsSetAsideAtOnce(string $month): void
+    public function testAnUnreadableMonthIsKeptInFailedEvenAfterARetry(string $month): void
     {
         self::send(new MonthChanged($month));
         self::record('2027-03-12', 1250);
         self::drain();
-
         self::assertSame(1250, self::report('2027-03')->totalCents());
+
+        // Les cinq nouvelles tentatives.
+        for ($retry = 1; $retry <= 5; ++$retry) {
+            self::assertSame(['default'], $this->queues());
+            self::drainRetries();
+        }
+        self::assertSame(['failed'], $this->queues());
+        $firstId = $this->messageId();
+
+        $retry = new CommandTester(new Application(self::$kernel ?? self::bootKernel())->find('messenger:failed:retry'));
+        self::assertSame(0, $retry->execute(['--force' => true]), $retry->getDisplay());
+
+        self::assertSame(['failed'], $this->queues());
+        // Un échec réécrit le message sous un nouvel identifiant : il a bien été rejoué.
+        self::assertNotSame($firstId, $this->messageId());
         self::assertSame(['reports' => 1, 'messages' => 1], $this->leftovers());
-        self::assertSame('failed', $this->connection()->fetchOne('SELECT queue_name FROM messenger_messages'));
     }
 
     private static function recordMarch(): void
@@ -220,6 +233,19 @@ final class ProjectionTest extends KernelTestCase
         return $this->connection()->fetchAssociative(<<<'SQL'
             SELECT (SELECT COUNT(*) FROM report) AS reports, (SELECT COUNT(*) FROM messenger_messages) AS messages
             SQL);
+    }
+
+    /**
+     * @return list<mixed> la file de chaque message gardé
+     */
+    private function queues(): array
+    {
+        return $this->connection()->fetchFirstColumn('SELECT queue_name FROM messenger_messages');
+    }
+
+    private function messageId(): mixed
+    {
+        return $this->connection()->fetchOne('SELECT id FROM messenger_messages');
     }
 
     private function connection(): Connection
