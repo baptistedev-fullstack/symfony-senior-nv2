@@ -5,7 +5,7 @@ namespace App\Tests\Infrastructure;
 use App\Application\Command\RecordExpense;
 use App\Application\Command\RemoveExpense;
 use App\Application\Projection\MonthChanged;
-use App\Application\Query\Query;
+use App\Application\Query\ViewExpense;
 use App\Domain\Category;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -29,7 +29,7 @@ final class BusesTest extends KernelTestCase
     {
         $messages = [
             'command.bus' => new RemoveExpense(self::ID, 1),
-            'query.bus' => new class implements Query {},
+            'query.bus' => new ViewExpense(self::ID),
             'event.bus' => new MonthChanged('2027-03'),
         ];
         foreach (array_keys($messages) as $bus) {

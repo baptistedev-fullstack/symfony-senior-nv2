@@ -13,7 +13,8 @@ final readonly class Month
 
     public static function fromString(string $month): self
     {
-        if (1 !== preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $month)) {
+        // Le calendrier commence à l'année 1 : PostgreSQL refuserait « 0000 ».
+        if (1 !== preg_match('/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/D', $month)) {
             throw new \InvalidArgumentException('Un mois s’écrit AAAA-MM.');
         }
 

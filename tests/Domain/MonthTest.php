@@ -36,6 +36,7 @@ final class MonthTest extends TestCase
         yield 'vide' => [''];
         yield 'année sur deux chiffres' => ['27-03'];
         yield 'année sur cinq chiffres' => ['12027-03'];
+        yield 'année 0, qui n’existe pas' => ['0000-03'];
         yield 'retour à la ligne final' => ["2027-03\n"];
     }
 

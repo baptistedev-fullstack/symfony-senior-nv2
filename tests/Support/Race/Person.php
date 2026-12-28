@@ -11,19 +11,23 @@ use Symfony\Component\Process\Process;
  */
 final class Person
 {
-    /** Le numéro de sa connexion, tel que PostgreSQL le connaît. */
-    public readonly int $connectionId;
-
     private readonly Process $process;
     private readonly InputStream $commands;
     private string $output = '';
 
-    public function __construct()
+    /**
+     * @param string $name celui de sa connexion, tel que PostgreSQL le montre
+     */
+    public function __construct(public readonly string $name, string $lockTimeout)
     {
         $this->commands = new InputStream();
-        $this->process = new Process([\PHP_BINARY, __DIR__.'/dispatch-commands.php'], env: ['APP_ENV' => 'test'], input: $this->commands, timeout: 60);
+        $this->process = new Process(
+            [\PHP_BINARY, __DIR__.'/dispatch-commands.php'],
+            env: ['APP_ENV' => 'test', 'PGAPPNAME' => $name, 'PGOPTIONS' => '-c lock_timeout='.$lockTimeout],
+            input: $this->commands,
+            timeout: 60,
+        );
         $this->process->start();
-        $this->connectionId = (int) $this->answer();
     }
 
     public function send(Command $command): void

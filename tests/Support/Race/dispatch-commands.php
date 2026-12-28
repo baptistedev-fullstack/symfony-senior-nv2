@@ -1,10 +1,8 @@
 <?php
 
-// Une personne, dans son propre processus. Annonce sa connexion PostgreSQL, puis, pour chaque commande reçue,
-// écrit « accepté » ou la classe de l'erreur.
+// Une personne, dans son propre processus. Pour chaque commande reçue, écrit « accepté » ou la classe de l'erreur.
 
 use App\Kernel;
-use Doctrine\DBAL\Connection;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
 
@@ -14,8 +12,6 @@ Clock::set(new MockClock('2027-05-10 12:00'));
 $kernel = new Kernel('test', true);
 $kernel->boot();
 $container = $kernel->getContainer()->get('test.service_container');
-
-echo $container->get(Connection::class)->fetchOne('SELECT pg_backend_pid()'), "\n";
 
 while (false !== $line = fgets(\STDIN)) {
     try {

@@ -7,52 +7,14 @@ use App\Application\Command\RecordExpense;
 use App\Application\Refusal\ExpenseAlreadyRecorded;
 use App\Domain\Category;
 use App\Domain\Refusal\ExpenseChangedMeanwhile;
-use App\Tests\Support\Race\Person;
+use App\Tests\Support\Race\RaceTestCase;
 use DAMA\DoctrineTestBundle\PHPUnit\SkipDatabaseRollback;
-use Doctrine\DBAL\Connection;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
-/**
- * Les autres processus ne voient que ce qui est vraiment enregistré : pas de transaction de test ici,
- * donc un nettoyage à la main.
- *
- * Le test tient lui-même un verrou jusqu'à ce que les deux personnes attendent : la course est réelle à chaque fois.
- */
 #[SkipDatabaseRollback]
-final class WriteRaceTest extends KernelTestCase
+final class WriteRaceTest extends RaceTestCase
 {
-    use ClockSensitiveTrait;
-
     private const FIRST_ID = '01943f2e-7c00-7000-8000-000000000001';
     private const SECOND_ID = '01943f2e-7c00-7000-8000-000000000002';
-
-    private Connection $connection;
-
-    /** @var list<Person> */
-    private array $people = [];
-
-    protected function setUp(): void
-    {
-        self::mockTime('2027-05-10 12:00');
-        $this->connection = self::getContainer()->get(Connection::class);
-        // Un essai tué en pleine course a pu laisser des lignes.
-        $this->removeEverything();
-    }
-
-    protected function tearDown(): void
-    {
-        foreach ($this->people as $person) {
-            $person->stop();
-        }
-        if ($this->connection->isTransactionActive()) {
-            $this->connection->rollBack();
-        }
-        $this->removeEverything();
-        $this->connection->close();
-
-        parent::tearDown();
-    }
 
     /**
      * Sans ordre commun, chacune tiendrait le mois que l'autre attend, et PostgreSQL en arrêterait une.
@@ -89,14 +51,15 @@ final class WriteRaceTest extends KernelTestCase
         $labels = ['Pain', 'Brioche'];
         $this->connection->beginTransaction();
         $this->connection->executeStatement('SELECT id FROM expense WHERE id = ? FOR UPDATE', [self::FIRST_ID]);
+        $people = [];
         foreach ($labels as $label) {
-            $person = $this->startAPerson();
+            $people[] = $person = $this->startAPerson();
             $person->send(self::correction(self::FIRST_ID, 1, '2027-03-12', $label));
             $this->waitUntilBlocked($person);
         }
         $this->connection->commit();
 
-        $answers = array_map(static fn (Person $person): string => $person->answer(), $this->people);
+        $answers = [$people[0]->answer(), $people[1]->answer()];
 
         self::assertEqualsCanonicalizing(['accepté', ExpenseChangedMeanwhile::class], $answers);
         $kept = $labels[array_search('accepté', $answers, true)];
@@ -144,37 +107,5 @@ final class WriteRaceTest extends KernelTestCase
     private static function day(string $day): \DateTimeImmutable
     {
         return new \DateTimeImmutable($day, new \DateTimeZone('UTC'));
-    }
-
-    private function startAPerson(): Person
-    {
-        return $this->people[] = new Person();
-    }
-
-    /**
-     * PostgreSQL dit lui-même quand la commande de cette personne attend un verrou.
-     */
-    private function waitUntilBlocked(Person $person): void
-    {
-        $deadline = microtime(true) + 10;
-        do {
-            if ($this->connection->fetchOne('SELECT cardinality(pg_blocking_pids(?)) > 0', [$person->connectionId])) {
-                return;
-            }
-            usleep(5_000);
-        } while ($person->isRunning() && microtime(true) < $deadline);
-
-        self::fail('La commande n’a pas attendu : la course n’a pas eu lieu. '.$person->errors());
-    }
-
-    /**
-     * Hors des transactions de test, la base de test est vide : tout ce qui s'y trouve vient d'ici.
-     * Supprimer un rapport supprime ses lignes.
-     */
-    private function removeEverything(): void
-    {
-        foreach (['expense', 'expense_month', 'report', 'messenger_messages'] as $table) {
-            $this->connection->executeStatement("DELETE FROM $table");
-        }
     }
 }
