@@ -61,6 +61,19 @@ trait ExpensesContract
         self::assertEquals($expense, $expenses->getForChange(self::ID));
     }
 
+    public function testACorrectionThatChangesNothingStillRaisesTheVersion(): void
+    {
+        $expenses = $this->expenses();
+        $expenses->add(self::expense('Pain'));
+        $expense = $expenses->getForChange(self::ID);
+        self::assertNotNull($expense);
+
+        $expense->correct(1, $expense->amount, $expense->day, $expense->category, $expense->label, self::day('2026-12-28'));
+        $expenses->save($expense);
+
+        self::assertSame(2, $expenses->getForChange(self::ID)?->version);
+    }
+
     public function testSavingAnUnknownExpenseIsAnError(): void
     {
         $expenses = $this->expenses();

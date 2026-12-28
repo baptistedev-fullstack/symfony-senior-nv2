@@ -13,6 +13,8 @@ use App\Domain\Expense;
 interface Expenses
 {
     /**
+     * Un refus n'abîme pas la transaction : la dépense déjà enregistrée reste lisible.
+     *
      * @throws ExpenseAlreadyRecorded quand l'identifiant est déjà pris
      */
     public function add(Expense $expense): void;
@@ -24,7 +26,7 @@ interface Expenses
     public function getForChange(string $id): ?Expense;
 
     /**
-     * Enregistre les changements d'une dépense déjà ajoutée.
+     * Enregistre une dépense déjà ajoutée, avec sa version, même si rien d'autre n'a changé.
      */
     public function save(Expense $expense): void;
 

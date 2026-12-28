@@ -56,6 +56,14 @@ final class CorrectExpenseTest extends TestCase
         self::assertSame([['2027-03']], $this->months->announcements);
     }
 
+    public function testACorrectionThatChangesNothingStillAnnouncesTheMonth(): void
+    {
+        $this->correct(new CorrectExpense('id-1', 1, 1250, self::day('2027-03-12'), Category::Groceries, 'Pain'));
+
+        self::assertSame(2, $this->expenses->getForChange('id-1')?->version);
+        self::assertSame([['2027-03']], $this->months->announcements);
+    }
+
     public function testTodayIsTheDayInParis(): void
     {
         // À 23 h 30 UTC le 31 mars, Paris est déjà le 1er avril.
