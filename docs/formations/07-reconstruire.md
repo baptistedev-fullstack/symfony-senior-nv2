@@ -45,7 +45,7 @@ La révision dit « j'ai compté tous les changements ». Elle ne dit pas « j'a
 
 Le troisième cas est testé par `testARebuildRepairsAWrongReport`, dans [ProjectionTest](../../tests/Infrastructure/ProjectionTest.php) : un total est faussé en base, un message ordinaire ne le voit pas, un message avec `force` le répare.
 
-Le dernier cas a été essayé à la main : la page affichait l'ancien total et « à jour ». **La page ne connaît que les changements annoncés.** Ne modifiez donc pas la table `expense` en SQL, ou reconstruisez ensuite. La reconstruction ne voit que les mois déjà utilisés : une dépense ajoutée en SQL dans un mois neuf lui échapperait.
+Le dernier cas a été essayé à la main : la page affichait l'ancien total et « à jour ». **La page ne connaît que les changements annoncés.** Ne modifiez donc pas la table `expense` en SQL, ou reconstruisez ensuite. La reconstruction ne voit que les mois déjà utilisés : une dépense ajoutée en SQL dans un mois neuf lui échapperait. [Réparer les révisions](#réparer-les-révisions) lui fait connaître ce mois.
 
 ## Tout perdre, tout refaire
 

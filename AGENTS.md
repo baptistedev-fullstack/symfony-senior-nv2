@@ -38,7 +38,7 @@ docker compose run --rm app php bin/console debug:messenger
 - **Une requête** répond et ne change rien. Son handler est dans `src/Infrastructure/ReadModel/`, en SQL direct : ni ORM, ni classe `Expense`.
 - Une commande qui touche une dépense annonce ses mois avec `ChangedMonths`, l'ancien et le nouveau. Sans cela, le rapport resterait faux et annoncé à jour.
 - L'écriture ne lit ni n'écrit `report` et `report_line`.
-- Un contrôleur ou une commande de console passe par un bus, jamais par une connexion.
+- Un contrôleur, un formulaire ou une commande de console passe par un bus : ni port, ni ORM, ni handler, ni `Persistence/`, `ReadModel/` ou `QueuedMonths`. Seuls `HealthController` et `RebuildReportsCommand` peuvent utiliser Doctrine DBAL ([EntryPointsTest](tests/Infrastructure/EntryPointsTest.php)).
 
 ## La projection
 

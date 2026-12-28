@@ -58,7 +58,7 @@ async:
 
 **Pourquoi le second réglage ?** Un worker inactif dort jusqu'au signal que PostgreSQL envoie à l'arrivée d'un message. Or un message abandonné n'arrive pas : il est déjà là, donc aucun signal ne part. Seul un réveil régulier le trouve. Régler `redeliver_timeout` sans `get_notify_timeout` laisserait le worker dormir jusqu'à une minute de plus.
 
-**Pourquoi ne pas mettre 5 secondes ?** Un calcul plus long que ce délai serait repris par un second worker alors que le premier travaille encore. Le verrou et la révision rendent ce doublon inoffensif : il attend, puis s'arrête à la révision. Mais un worker attendrait pour rien, au lieu de s'occuper d'un autre mois.
+**Pourquoi ne pas mettre 5 secondes ?** Un calcul plus long que ce délai serait repris par un second worker alors que le premier travaille encore. Le verrou et la révision rendent ce doublon inoffensif : il attend, puis, pour un message ordinaire, s'arrête à la révision. Avec `force`, il refait le calcul. Mais un worker attendrait pour rien, au lieu de s'occuper d'un autre mois.
 
 Pendant l'attente, la page montre l'ancien rapport entier et annonce le retard. La transaction du worker mort n'a pas été validée : rien de son travail n'est visible.
 

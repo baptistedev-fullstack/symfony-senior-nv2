@@ -183,6 +183,26 @@ final class ExpensePagesTest extends ExpenseWebTestCase
         self::assertSelectorExists('input[name="expense[version]"][value="2"]');
     }
 
+    /**
+     * Un double clic : la correction est enregistrée, et le navigateur montre d'ordinaire la seconde réponse.
+     */
+    public function testTheSameCorrectionSentTwiceIsRecordedOnceThen409(): void
+    {
+        $id = self::record('2027-03-12', 1250);
+        $this->client->request('GET', '/depense/'.$id.'/corriger');
+        $form = $this->client->getCrawler()->selectButton('Enregistrer la correction')->form(['expense[amount]' => '20,00']);
+
+        $this->client->submit($form);
+        self::assertResponseStatusCodeSame(303);
+        $this->client->submit($form);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertStringContainsString('Cette dépense a été modifiée entre-temps, par exemple dans un autre onglet ou par un double clic. Voyez la version actuelle avant de recommencer.', $this->page());
+        self::assertSelectorExists('a[href="/depense/'.$id.'/corriger"]');
+        self::assertSame(2000, self::expenses()[0]['cents']);
+        self::assertSame(2, self::expenses()[0]['version'], 'Une seule modification.');
+    }
+
     public function testARemovalFromAnOldTabIs409(): void
     {
         $id = self::record('2027-03-12', 1250);

@@ -193,7 +193,7 @@ Un **refus** est une règle qui dit non. Ce n'est pas une panne. Le métier donn
 |---|---|
 | [DayInFuture](../../src/Domain/Refusal/DayInFuture.php) | La date ne peut pas être dans le futur. |
 | [DayTooOld](../../src/Domain/Refusal/DayTooOld.php) | La date ne peut pas remonter à plus de dix ans. |
-| [ExpenseChangedMeanwhile](../../src/Domain/Refusal/ExpenseChangedMeanwhile.php) | Cette dépense a été modifiée entre-temps, par exemple dans un autre onglet. Rien n’a été changé par votre envoi. |
+| [ExpenseChangedMeanwhile](../../src/Domain/Refusal/ExpenseChangedMeanwhile.php) | Cette dépense a été modifiée entre-temps, par exemple dans un autre onglet ou par un double clic. Voyez la version actuelle avant de recommencer. |
 | [InvalidAmount](../../src/Domain/Refusal/InvalidAmount.php) | Le montant doit aller de 0,01 € à 100 000 €, avec deux décimales au plus. |
 | [InvalidLabel](../../src/Domain/Refusal/InvalidLabel.php) | Le libellé doit compter de 1 à 120 caractères, sur une ligne et sans caractère invisible. |
 | [ExpenseAlreadyRecorded](../../src/Application/Refusal/ExpenseAlreadyRecorded.php) | Ce formulaire a déjà servi à enregistrer une dépense. Votre saisie n’est pas enregistrée : vérifiez-la, puis envoyez-la de nouveau pour l’ajouter. |

@@ -20,7 +20,7 @@ final class RefusalMessages
         return match ($refusal::class) {
             DayInFuture::class => 'La date ne peut pas être dans le futur.',
             DayTooOld::class => 'La date ne peut pas remonter à plus de dix ans.',
-            ExpenseChangedMeanwhile::class => 'Cette dépense a été modifiée entre-temps, par exemple dans un autre onglet. Rien n’a été changé par votre envoi.',
+            ExpenseChangedMeanwhile::class => 'Cette dépense a été modifiée entre-temps, par exemple dans un autre onglet ou par un double clic. Voyez la version actuelle avant de recommencer.',
             InvalidAmount::class => "Le montant doit aller de 0,01\u{00A0}€ à 100\u{202F}000\u{00A0}€, avec deux décimales au plus.",
             InvalidLabel::class => 'Le libellé doit compter de 1 à 120 caractères, sur une ligne et sans caractère invisible.',
             ExpenseAlreadyRecorded::class => 'Ce formulaire a déjà servi à enregistrer une dépense. Votre saisie n’est pas enregistrée : vérifiez-la, puis envoyez-la de nouveau pour l’ajouter.',

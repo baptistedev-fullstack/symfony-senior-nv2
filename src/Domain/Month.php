@@ -42,9 +42,4 @@ final readonly class Month
     {
         return new \DateTimeImmutable($this->value.'-01', new \DateTimeZone('UTC'));
     }
-
-    public function equals(self $other): bool
-    {
-        return $this->value === $other->value;
-    }
 }

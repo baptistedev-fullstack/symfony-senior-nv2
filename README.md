@@ -182,7 +182,7 @@ La dernière commande garde le terminal : `Ctrl+C` l'arrête. Le worker garde le
 **Le choix d'architecture**
 
 - **Pour un projet de cette taille, une application Symfony classique suffirait.** Le CQRS est ici le sujet, pas une nécessité. Voir [la fiche 9](docs/formations/09-defendre-ce-choix.md#quand-sen-passer).
-- **Aucun outil ne garde la séparation entre lecture et écriture dans `src/Infrastructure/`.** Deptrac vérifie les couches, pas ce qui se passe à l'intérieur de l'une d'elles. Voir [arborescence.md](docs/arborescence.md#les-couches).
+- **Deptrac ne garde pas la séparation entre lecture et écriture dans `src/Infrastructure/`.** Il vérifie les couches, pas ce qui se passe à l'intérieur de l'une d'elles. PostgreSQL refuse une écriture faite par `query.bus`, mais rien n'empêche, par exemple, une classe de `ReadModel/` d'utiliser l'ORM. Voir [arborescence.md](docs/arborescence.md#les-couches).
 
 **La sécurité**
 
@@ -193,12 +193,13 @@ La dernière commande garde le terminal : `Ctrl+C` l'arrête. Le worker garde le
 
 - **Le même formulaire ne peut pas enregistrer deux dépenses identiques.** Le second envoi est pris pour un double clic. Pour deux achats identiques, ouvrez deux fois la page « Ajouter une dépense ».
 - **Un ancien formulaire peut faire revenir une dépense supprimée.** Si vous supprimez une dépense, puis revenez en arrière jusqu'au formulaire d'ajout et le renvoyez, elle est enregistrée de nouveau.
+- **Un double clic sur « Enregistrer la correction » peut afficher un refus**, alors que la correction est enregistrée : le second envoi porte l'ancienne version. « Voir la version actuelle » le montre.
 - **Corriger une dépense supprimée entre-temps donne une page « introuvable »**, et la correction n'est pas enregistrée.
 - **Une suppression est définitive.** Une correction remplace aussi l'ancienne valeur, et un ancien rapport ne peut pas être revu ([fiche 7](docs/formations/07-reconstruire.md#ce-quon-ne-peut-pas-refaire)).
 - **La liste d'un mois n'a pas de pages.** Tout le mois est affiché : 3 000 dépenses donnent une page d'environ 2 Mo.
 - **Une page ne se met pas à jour seule.** Il n'y a pas de JavaScript : quand un rapport est en retard, rechargez la page.
 - **L'heure d'un rapport est celle de son calcul**, pas celle de la dernière dépense.
-- **Une dépense modifiée en SQL n'est pas vue par les rapports**, jusqu'à une reconstruction ([fiche 7](docs/formations/07-reconstruire.md#quand-force-est-nécessaire)).
+- **Une dépense modifiée en SQL n'est pas vue par les rapports**, jusqu'à une reconstruction ([fiche 7](docs/formations/07-reconstruire.md#quand-force-est-nécessaire)). Celle-ci ignore un mois jamais utilisé : pour une dépense placée en SQL dans un mois neuf, il faut [réparer les révisions](docs/formations/07-reconstruire.md#réparer-les-révisions).
 
 **Le worker**
 

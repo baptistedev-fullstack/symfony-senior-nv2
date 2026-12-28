@@ -13,8 +13,6 @@ final class MonthTest extends TestCase
         $month = Month::containing(new \DateTimeImmutable('2027-03-31', new \DateTimeZone('UTC')));
 
         self::assertSame('2027-03', $month->value);
-        self::assertTrue($month->equals(Month::fromString('2027-03')));
-        self::assertFalse($month->equals(Month::fromString('2026-03')));
         self::assertSame('2027-03-01 00:00:00 UTC', $month->firstDay()->format('Y-m-d H:i:s e'));
     }
 
