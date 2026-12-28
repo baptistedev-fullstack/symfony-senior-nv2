@@ -1,0 +1,35 @@
+name: senior-nv2
+
+services:
+  app:
+    build:
+      context: .
+      target: dev
+    image: senior-nv2-dev
+    volumes:
+      - .:/app
+    depends_on:
+      database:
+        condition: service_healthy
+
+  database:
+    # postgres:16-alpine
+    image: postgres@sha256:20edbde7749f822887a1a022ad526fde0a47d6b2be9a8364433605cf65099416
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      # Base de développement locale, jamais exposée hors de la machine.
+      POSTGRES_PASSWORD: app
+    ports:
+      # Docker choisit un port libre : 5432 appartient à un autre projet.
+      - "127.0.0.1::5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-d", "app", "-U", "app"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - database_data:/var/lib/postgresql/data
+
+volumes:
+  database_data:
