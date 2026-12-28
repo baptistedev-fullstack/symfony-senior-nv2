@@ -5,12 +5,17 @@ namespace App\Tests\Infrastructure;
 use App\Application\Query\ListExpenses;
 use App\Application\Query\ViewExpense;
 use App\Domain\Month;
+use App\Infrastructure\Messaging\ReadOnlyQueries;
 use App\Infrastructure\ReadModel\ViewExpenseHandler;
 use App\Tests\Support\ExpenseActions;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\DriverException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\MessageBus;
+use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
+use Symfony\Component\Messenger\Middleware\StackInterface;
 
 final class ReadOnlyQueriesTest extends KernelTestCase
 {
@@ -47,5 +52,30 @@ final class ReadOnlyQueriesTest extends KernelTestCase
         self::assertCount(1, self::queries()->ask(new ListExpenses(Month::fromString('2027-03'))));
         self::record('2027-03-13', 750);
         self::assertCount(2, self::queries()->ask(new ListExpenses(Month::fromString('2027-03'))));
+    }
+
+    /**
+     * Une connexion perdue n'a plus de transaction : l'annuler quand même remplacerait l'erreur d'origine.
+     */
+    public function testALostConnectionIsNotHiddenByTheRollback(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(false);
+        $connection->expects($this->never())->method('rollBack');
+        $lost = new \RuntimeException('connexion perdue');
+        $failing = new class($lost) implements MiddlewareInterface {
+            public function __construct(private readonly \RuntimeException $error)
+            {
+            }
+
+            public function handle(Envelope $envelope, StackInterface $stack): Envelope
+            {
+                throw $this->error;
+            }
+        };
+
+        $this->expectExceptionObject($lost);
+
+        new MessageBus([new ReadOnlyQueries($connection), $failing])->dispatch(new \stdClass());
     }
 }

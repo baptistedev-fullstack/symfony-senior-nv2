@@ -23,7 +23,8 @@ final class ProjectionRaceTest extends RaceTestCase
     use ExpenseActions;
 
     /**
-     * Sans verrou par mois, le premier calcul, plus ancien, pourrait s'écrire après le second et l'effacer.
+     * Sans verrou par mois, un calcul ancien pourrait s'écrire après un plus récent et l'effacer. Ce test prouve que
+     * le second worker du mois attend ce verrou, pas seulement le moment d'écrire.
      */
     public function testASecondWorkerWaitsForTheMonthLock(): void
     {

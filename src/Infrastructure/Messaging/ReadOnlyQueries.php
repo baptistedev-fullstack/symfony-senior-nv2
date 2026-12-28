@@ -27,7 +27,10 @@ final readonly class ReadOnlyQueries implements MiddlewareInterface
             return $stack->next()->handle($envelope, $stack);
         } finally {
             // Jamais commit() : il n'y a rien à garder, et après une erreur il échouerait en cachant la première.
-            $this->connection->rollBack();
+            // Une connexion perdue n'a plus de transaction : rollBack() échouerait à son tour.
+            if ($this->connection->isTransactionActive()) {
+                $this->connection->rollBack();
+            }
         }
     }
 }

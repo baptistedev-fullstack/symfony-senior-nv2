@@ -69,6 +69,26 @@ final class QueriesTest extends KernelTestCase
         self::assertSame(500, $january->totalChangeCents());
     }
 
+    /**
+     * Deux lectures pourraient montrer deux états de la base : un écart entre deux moments différents.
+     */
+    public function testAReportIsReadInOneQuery(): void
+    {
+        self::record('2027-02-10', 700);
+        self::record('2027-03-10', 900);
+        self::drain();
+        $queries = self::getContainer()->get('doctrine.debug_data_holder');
+        $queries->reset();
+
+        self::report('2027-03');
+
+        $reads = array_filter(
+            array_column($queries->getData()['default'] ?? [], 'sql'),
+            static fn (string $sql): bool => str_starts_with(ltrim($sql), 'SELECT'),
+        );
+        self::assertCount(1, $reads);
+    }
+
     public function testAnUnusedMonthIsEmpty(): void
     {
         $report = self::report('2027-03');
