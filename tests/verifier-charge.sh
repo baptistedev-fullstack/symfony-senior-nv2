@@ -4,6 +4,8 @@
 cd "$(dirname "$0")/.."
 source tests/commun.sh
 preparer senior-nv2-charge "${1:-}"
+# k6 joint le site par le nom de son service, dans le réseau de Compose : c'est alors l'hôte du site.
+export SITE_URL=http://app:8080
 
 # grafana/k6:2.4.0
 k6='grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e'
@@ -21,8 +23,7 @@ echo "Site et workers prêts en $SECONDS s."
 
 jour_1="$(sql "SELECT (now() AT TIME ZONE 'Europe/Paris')::date")"
 jour_2="$(sql "SELECT (date_trunc('month', date '$jour_1') - interval '1 day')::date")"
-# Dans le réseau de Compose, k6 joint le site directement.
-lancer -i --network "${projet}_default" -e SITE=http://app:8080 -e "JOUR_1=$jour_1" -e "JOUR_2=$jour_2" "$k6" run --quiet - \
+lancer -i --network "${projet}_default" -e "SITE=$SITE_URL" -e "JOUR_1=$jour_1" -e "JOUR_2=$jour_2" "$k6" run --quiet - \
     < tests/charge/saisies.js > "$dossier/k6" 2>&1 \
     || echec 'k6' "$(tail -n 5 "$dossier/k6")" "interblocages : $(journal_contient 'deadlock detected')"
 echo "OK : k6 : $(tail -n 1 "$dossier/k6")"

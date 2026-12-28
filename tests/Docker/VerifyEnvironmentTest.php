@@ -64,6 +64,8 @@ final class VerifyEnvironmentTest extends TestCase
         yield 'pourcentage non encodé' => ['DATABASE_URL', 'postgresql://app:p%zzd@database:5432/app', '%40 pour @'];
         yield 'port trop grand' => ['DATABASE_URL', 'postgresql://app:x@database:99999/app', 'port'];
         yield 'adresse publique sans schéma' => ['DEFAULT_URI', 'depenses.example', 'https://'];
+        yield 'adresse publique sans hôte' => ['DEFAULT_URI', 'http:///depenses', 'nom d’hôte'];
+        yield 'adresse publique avec un accent' => ['DEFAULT_URI', 'http://dépenses.example', 'nom d’hôte'];
         yield 'adresse publique avec un saut de ligne' => ['DEFAULT_URI', "http://depenses.example\n", 'https://'];
     }
 

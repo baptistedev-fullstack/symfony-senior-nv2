@@ -38,6 +38,18 @@ function probleme_base(string $adresse): ?string
     return isset($trouve[1]) && ((int) $trouve[1] < 1 || (int) $trouve[1] > 65535) ? 'a un port impossible.' : null;
 }
 
+/** L'application n'accepte que l'hôte de cette adresse : mal écrit, il ferait refuser toutes les demandes. */
+function probleme_adresse(string $adresse): ?string
+{
+    if (1 !== preg_match('~^https?://\S+\z~i', $adresse)) {
+        return 'doit commencer par http:// ou https://, sans espace.';
+    }
+
+    return 1 === preg_match('~^https?://(?:[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]+)?(?:[/?#]|\z)~i', $adresse)
+        ? null
+        : 'n’a pas de nom d’hôte lisible. Un nom accentué s’écrit sous sa forme « xn-- ».';
+}
+
 function probleme_proxys(string $liste, string $adressePublique): ?string
 {
     $proxys = array_filter(array_map(trim(...), explode(',', $liste)));
@@ -64,7 +76,7 @@ $problemes = array_filter([
 $problemes += array_filter([
     'APP_SECRET' => probleme_secret($valeurs['APP_SECRET']),
     'DATABASE_URL' => probleme_base($valeurs['DATABASE_URL']),
-    'DEFAULT_URI' => 1 === preg_match('~^https?://\S+\z~i', $valeurs['DEFAULT_URI']) ? null : 'doit commencer par http:// ou https://, sans espace.',
+    'DEFAULT_URI' => probleme_adresse($valeurs['DEFAULT_URI']),
 ]);
 
 if ([] !== $problemes) {

@@ -94,6 +94,20 @@ attendre 'le worker a compté la saisie' 15 rapport_a_jour "$mois" "$centimes"
 demander "/rapports/$mois"
 contient 'page du rapport' '<td class="amount">98 765,43 €</td>' "$(page)"
 
+echo '== Hôte étranger'
+# Un site malveillant fait pointer son nom vers 127.0.0.1 : son Origin est alors identique à l'hôte.
+pirate=(--header 'Host: pirate.example:8080')
+demander "/depenses/$mois" "${pirate[@]}"
+verifier 'lecture par un hôte étranger' 400 "$statut"
+! grep -q "$libelle" "$dossier/corps" || echec 'un hôte étranger lit les dépenses'
+origine=http://pirate.example:8080 ajouter 1 "$jour" 'Pirate' "${pirate[@]}"
+verifier 'envoi par un hôte étranger, Origin identique' '400, 1 dépense' "$statut, $(sql 'SELECT count(*) FROM expense') dépense"
+# Assez de demandes pour passer par tous les processus : chacun garde l'application en mémoire.
+verifier 'chaque processus refuse' '100 400' "$(curl --silent --parallel --output /dev/null --write-out '%{http_code}\n' \
+    "${pirate[@]}" "$site/depenses/$mois?[1-100]" | sort | uniq -c | xargs)"
+demander "/depenses/$mois" --header "Host: localhost:${site##*:}"
+verifier 'localhost est accepté' 200 "$statut"
+
 echo '== Arrêt du worker'
 ouvrier="$(dc ps -q worker)"
 debut=$SECONDS
@@ -112,12 +126,16 @@ demarrer --force-recreate
 [ "$avant" != "$(dc ps -q app)" ] || echec 'le conteneur n’a pas été recréé'
 demander "/depenses/$mois"
 contient 'la dépense est toujours là' "$libelle" "$(cat "$dossier/corps")"
-proxy=(--header 'X-Forwarded-Proto: https')
+proxy=(--header 'Host: depenses.example' --header 'X-Forwarded-Proto: https')
 # La même adresse en http n'est plus celle du site.
-ajouter 1 "$jour" 'Par le proxy' "${proxy[@]}"
+origine=http://depenses.example ajouter 1 "$jour" 'Par le proxy' "${proxy[@]}"
 verifier 'formulaire envoyé en http' 422 "$statut"
-origine="https://${site#http://}" ajouter 1 "$jour" 'Par le proxy' "${proxy[@]}"
+origine=https://depenses.example ajouter 1 "$jour" 'Par le proxy' "${proxy[@]}"
 verifier 'formulaire envoyé en https' 303 "$statut"
+demander "/depenses/$mois" "${proxy[@]}" --header 'X-Forwarded-Host: pirate.example'
+verifier 'hôte étranger annoncé par le proxy' 400 "$statut"
+demander "/depenses/$mois" --header 'X-Forwarded-Host: depenses.example'
+verifier 'hôte du site annoncé par le proxy' 200 "$statut"
 attendre 'le nouveau worker a compté la saisie' 15 rapport_a_jour "$mois" $((centimes + 100))
 
 echo '== Erreurs et journaux'
@@ -125,7 +143,7 @@ demander '/inconnue?nom=Zéphyrine' --header "Referer: $site/$centimes"
 page_muette 404 'Page introuvable'
 # Une vraie erreur : PostgreSQL refuse la ligne, et décrit alors tout ce qu'elle contient.
 sql 'ALTER TABLE expense ADD CONSTRAINT refus_essai CHECK (cents < 9000000) NOT VALID'
-origine="https://${site#http://}" ajouter "$montant" "$jour" "$libelle" "${proxy[@]}"
+origine=https://depenses.example ajouter "$montant" "$jour" "$libelle" "${proxy[@]}"
 page_muette 500 'Une erreur est survenue'
 # La même erreur sans l'application : la requête porte elle-même les valeurs.
 ! sql "INSERT INTO expense VALUES (gen_random_uuid(), '$jour', 'courses', $centimes, '$libelle', 1)" 2> "$dossier/refus" \

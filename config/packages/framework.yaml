@@ -5,6 +5,14 @@ framework:
 
     # Ni session ni compte : « session » reste absente.
 
+    # Tout autre hôte reçoit 400. Sans cela, un site malveillant qui fait pointer son nom vers 127.0.0.1 lirait et
+    # modifierait les dépenses : son Origin serait identique à l'hôte, et la protection CSRF ne verrait rien.
+    # Les deux adresses locales servent au développement et au contrôle de santé.
+    trusted_hosts: ['%env(host_pattern:DEFAULT_URI)%', '^127\.0\.0\.1$', '^localhost$']
+
+    # Derrière un proxy déclaré, l'hôte qu'il annonce est contrôlé aussi. Sans proxy déclaré, ces en-têtes sont ignorés.
+    trusted_headers: [x-forwarded-for, x-forwarded-host, x-forwarded-port, x-forwarded-proto]
+
     #esi: true
     #fragments: true
 
