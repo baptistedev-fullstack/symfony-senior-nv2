@@ -49,6 +49,8 @@ final class SchemaTest extends KernelTestCase
 
     /**
      * Les tables sans entité : une colonne non déclarée à Doctrine disparaîtrait à la prochaine migration générée.
+     * Seuls les noms de colonnes sont comparés, ni les types ni les clés. « doctrine:schema:validate », lancé par
+     * « composer test » hors de PHPUnit, vérifie déjà cela et davantage.
      */
     public function testTheTablesWithoutEntityAreDeclaredAsInTheDatabase(): void
     {

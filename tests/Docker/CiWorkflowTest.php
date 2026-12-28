@@ -7,7 +7,7 @@ use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * Quatre règles de sécurité de la CI, et aucun contrôle oublié. Le reste du workflow peut changer sans toucher à ce test.
+ * Quatre règles de sécurité de la CI, et aucun contrôle oublié ni toléré. Le reste du workflow peut changer sans toucher à ce test.
  */
 final class CiWorkflowTest extends TestCase
 {
@@ -113,35 +113,88 @@ final class CiWorkflowTest extends TestCase
         }
     }
 
+    public function testNoJobCanBeSkippedOrForgiven(): void
+    {
+        foreach ($this->jobs() as $name => $job) {
+            // « needs » laisserait publier après un job en échec mais toléré.
+            self::assertArrayNotHasKey('continue-on-error', $job, $name);
+            // La condition de publish est contrôlée plus haut, à la lettre.
+            if ('publish' !== $name) {
+                self::assertArrayNotHasKey('if', $job, $name);
+            }
+        }
+    }
+
     /**
-     * Les étapes sont lancées avec un faux bash, qui note les scripts demandés : un nom écrit sans être lancé ne compte pas.
+     * Les étapes sont lancées avec de faux outils, qui notent les scripts demandés : un nom écrit sans être lancé ne compte pas.
+     * Puis chaque script échoue à son tour : son étape doit échouer, avec tous les journaux.
      */
-    public function testEveryVerificationScriptIsRunByTheCi(): void
+    public function testEveryControlRunsAndItsFailureFailsItsStep(): void
     {
         $expected = array_map(static fn (string $script): string => 'tests/'.basename($script), glob(self::ROOT.'/tests/verifier-*.sh') ?: []);
         self::assertNotEmpty($expected);
+        array_push($expected, 'tests/scanner-image.sh', 'tests/verifier-couverture.php');
 
-        $folder = sys_get_temp_dir().'/ci-'.bin2hex(random_bytes(6));
-        mkdir($folder);
-        $fake = 'bash() { printf "%s\n" "$1" >> "$RUNNER_TEMP/appels"; }'."\n".'docker() { :; }'."\n";
-        try {
-            foreach ($this->jobs() as $job) {
-                foreach ($job['steps'] as $step) {
-                    if (!str_contains($step['run'] ?? '', 'tests/verifier-')) {
-                        continue;
+        $called = [];
+        $thresholds = [];
+        foreach ($this->jobs() as $job) {
+            foreach ($job['steps'] as $step) {
+                if (1 !== preg_match('#tests/(verifier-|scanner-image)#', $step['run'] ?? '')) {
+                    continue;
+                }
+                self::assertArrayNotHasKey('if', $step);
+                self::assertArrayNotHasKey('continue-on-error', $step);
+
+                [$code, $output, $calls] = $this->runStep($step['run']);
+                self::assertSame(0, $code, $output);
+                foreach ($calls as $call) {
+                    if (1 === preg_match('#tests/[\w-]+\.(?:sh|php)#', $call, $script)) {
+                        $called[] = $script[0];
+                        [$code, $output] = $this->runStep($step['run'], $script[0]);
+                        self::assertNotSame(0, $code, $script[0].' échoue, et son étape réussit.');
+                        foreach ($calls as $journal) {
+                            self::assertStringContainsString("journal de $journal", $output, $script[0].' échoue : un journal manque.');
+                        }
                     }
-                    self::assertArrayNotHasKey('if', $step);
-                    self::assertArrayNotHasKey('continue-on-error', $step);
-                    (new Process(['bash', '-eo', 'pipefail', '-c', $fake.$step['run']], env: ['RUNNER_TEMP' => $folder]))->mustRun();
+                    if (1 === preg_match('#\bphp tests/verifier-couverture\.php \S+ (\d+)$#', $call, $threshold)) {
+                        $thresholds[] = (int) $threshold[1];
+                    }
                 }
             }
-            $called = is_file($folder.'/appels') ? explode("\n", (string) file_get_contents($folder.'/appels')) : [];
+        }
+
+        self::assertSame([], array_values(array_diff($expected, $called)), 'Contrôles que la CI ne lance pas.');
+        self::assertNotEmpty($thresholds, 'La couverture n’a pas de seuil.');
+        self::assertGreaterThanOrEqual(90, min($thresholds));
+    }
+
+    /**
+     * Lance une étape où « bash » et « docker » ne font que noter leurs arguments, et échouent pour le script $failing.
+     *
+     * @return array{int, string, list<string>} code, sortie, appels
+     */
+    private function runStep(string $script, string $failing = ''): array
+    {
+        $folder = sys_get_temp_dir().'/ci-'.bin2hex(random_bytes(6));
+        mkdir($folder);
+        $fakes = <<<'BASH'
+            noter() { printf '%s\n' "$*" >> "$RUNNER_TEMP/appels"; echo "journal de $*"; [[ -z "$FAILING" || "$*" != *"$FAILING"* ]]; }
+            bash() { noter "$@"; }
+            docker() { noter "$@"; }
+            # Le vrai « timeout » lancerait le vrai bash : options et durée sont retirées.
+            timeout() { while [[ "$1" == -* ]]; do shift; done; shift; "$@"; }
+
+            BASH;
+        $process = new Process(['bash', '-eo', 'pipefail', '-c', $fakes.$script], env: ['RUNNER_TEMP' => $folder, 'FAILING' => $failing]);
+        try {
+            $code = $process->run();
+            $calls = is_file($folder.'/appels') ? file_get_contents($folder.'/appels') : '';
+
+            return [$code, $process->getOutput().$process->getErrorOutput(), array_values(array_filter(explode("\n", (string) $calls)))];
         } finally {
             array_map(unlink(...), glob($folder.'/*') ?: []);
             rmdir($folder);
         }
-
-        self::assertSame([], array_values(array_diff($expected, $called)), 'Scripts que la CI ne lance pas.');
     }
 
     /**

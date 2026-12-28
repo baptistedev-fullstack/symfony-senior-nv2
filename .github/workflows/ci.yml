@@ -99,13 +99,15 @@ jobs:
 
       # Ensemble, car chacun a son projet Compose et son port. Chaque journal est affiché en entier, et un seul échec arrête le job.
       # Les pannes durent environ 80 s : le délai de reprise est celui de l'image.
+      # Un script bloqué est arrêté après 7 min, puis tué 1 min plus tard s'il n'a pas fini de nettoyer : avant la limite de
+      # l'étape, qui effacerait les trois journaux.
       - name: Vérifier l'image de production, les pannes et la charge
         timeout-minutes: 10
         run: |
           declare -A processus
           scripts=(tests/verifier-image.sh tests/verifier-pannes.sh tests/verifier-charge.sh)
           for script in "${scripts[@]}"; do
-            bash "$script" senior-nv2-prod > "$RUNNER_TEMP/$(basename "$script").log" 2>&1 &
+            timeout --kill-after=60 420 bash "$script" senior-nv2-prod > "$RUNNER_TEMP/$(basename "$script").log" 2>&1 &
             processus[$script]=$!
           done
           echec=0
