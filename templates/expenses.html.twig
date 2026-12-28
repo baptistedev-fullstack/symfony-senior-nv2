@@ -1,0 +1,47 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Dépenses de {{ month|month_name }}{% endblock %}
+
+{% block body %}
+    <h1>Dépenses de {{ month|month_name }}</h1>
+
+    <nav class="neighbours" aria-label="Autres mois">
+        {% if neighbours.previous %}<a href="{{ path('app_expenses', {month: neighbours.previous.value}) }}" rel="prev">{{ neighbours.previous|month_name }}</a>{% endif %}
+        {% if neighbours.next %}<a href="{{ path('app_expenses', {month: neighbours.next.value}) }}" rel="next">{{ neighbours.next|month_name }}</a>{% endif %}
+    </nav>
+    <p class="links">
+        <a href="{{ path('app_expense_new') }}">Ajouter une dépense</a>
+        <a href="{{ path('app_report', {month: month.value}) }}">Rapport de {{ month|month_name }}</a>
+    </p>
+
+    {% if expenses is empty %}
+        <p>Aucune dépense ce mois-ci.</p>
+    {% else %}
+        {# Les rôles redisent la structure : sur petit écran, la feuille de style change « display ». #}
+        <table class="expenses" role="table">
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader">Libellé</th>
+                    <th scope="col" role="columnheader">Jour</th>
+                    <th scope="col" role="columnheader">Catégorie</th>
+                    <th scope="col" role="columnheader" class="amount">Montant</th>
+                    <th scope="col" role="columnheader"><span class="hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody role="rowgroup">
+                {% for expense in expenses %}
+                    <tr role="row">
+                        <th scope="row" role="rowheader">{{ expense.label }}</th>
+                        <td role="cell">{{ expense.day|format_date('long', timezone='UTC') }}</td>
+                        <td role="cell">{{ expense.category.label }}</td>
+                        <td role="cell" class="amount">{{ expense.cents|euros }}</td>
+                        <td role="cell" class="actions">
+                            <a href="{{ path('app_expense_edit', {id: expense.id}) }}" aria-label="Corriger : {{ expense.label }}">Corriger</a>
+                            <a href="{{ path('app_expense_remove', {id: expense.id}) }}" aria-label="Supprimer : {{ expense.label }}">Supprimer</a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+{% endblock %}

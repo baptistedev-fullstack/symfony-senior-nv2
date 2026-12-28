@@ -1,0 +1,45 @@
+*, *::before, *::after { box-sizing: border-box; }
+body { max-width: 48rem; margin: 0 auto; padding: 1rem; font-family: system-ui, sans-serif; line-height: 1.5; color: #1a2433; background: #fff; overflow-wrap: break-word; }
+header { border-bottom: 1px solid #6b7686; padding-bottom: .5rem; }
+a { color: #0b4f9c; }
+:focus-visible { outline: 3px solid #0b4f9c; outline-offset: 2px; }
+.skip, .hidden { position: absolute; left: -999rem; }
+.skip:focus { position: static; }
+label { display: block; font-weight: 600; margin-top: .75rem; }
+input, select, button { font: inherit; min-height: 2.75rem; padding: .25rem .75rem; max-width: 100%; border: 1px solid #6b7686; border-radius: .25rem; }
+input, select { width: 100%; color: inherit; background: #fff; }
+input[aria-invalid="true"], select[aria-invalid="true"] { border: 2px solid #a3121f; }
+button { margin-top: 1rem; color: #fff; background: #0b4f9c; border-color: #0b4f9c; cursor: pointer; }
+.help-text { font-size: .9rem; margin-top: .25rem; }
+/* Les messages de Symfony sous les champs, et les nôtres. */
+form ul, .error { color: #a3121f; font-weight: 600; }
+form ul { list-style: none; margin: .25rem 0; padding: 0; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border-bottom: 1px solid #6b7686; padding: .5rem .25rem; text-align: left; vertical-align: top; }
+/* Un libellé sans espace se coupe n'importe où ; les autres colonnes gardent leurs mots entiers. */
+.expenses tbody th, dd { overflow-wrap: anywhere; }
+/* Un montant ne se coupe pas au milieu d'un nombre. */
+.amount { text-align: right; white-space: nowrap; }
+thead .amount { white-space: normal; }
+tfoot th, tfoot td { font-weight: 700; }
+.expenses td { white-space: nowrap; }
+.actions a + a { margin-left: 1rem; }
+dt { font-weight: 600; }
+dd { margin: 0 0 .5rem; }
+.links { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.neighbours { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin-top: 1rem; }
+.neighbours [rel="prev"]::before { content: "← " / ""; }
+.neighbours [rel="next"]::after { content: " →" / ""; }
+.neighbours [rel="next"] { margin-left: auto; }
+.late { font-weight: 600; }
+
+/* Sur un petit écran, chaque dépense devient un bloc : cinq colonnes ne tiennent pas dans 320 px. « display » peut
+   faire perdre le tableau aux lecteurs d'écran : les rôles écrits dans expenses.html.twig le gardent. */
+@media (max-width: 35rem) {
+    table { font-size: .875rem; }
+    .expenses { font-size: 1rem; }
+    .expenses thead { position: absolute; left: -999rem; }
+    .expenses, .expenses tbody, .expenses tr, .expenses th, .expenses td { display: block; }
+    .expenses tr { border-bottom: 1px solid #6b7686; padding: .5rem 0; }
+    .expenses th, .expenses td { border: 0; padding: 0; text-align: left; }
+}

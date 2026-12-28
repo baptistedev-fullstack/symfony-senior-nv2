@@ -1,0 +1,65 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Rapport de {{ report.month|month_name }}{% endblock %}
+
+{% block body %}
+    {% set month = report.month %}
+    {% set total = report.totalChangeCents %}
+    {# « 0987 » s'écrit 987 dans une adresse. #}
+    {% set year = month.value|slice(0, 4) + 0 %}
+    <h1>{{ month|month_name|capitalize }}</h1>
+
+    <nav class="neighbours" aria-label="Autres rapports">
+        {% if neighbours.previous %}<a href="{{ path('app_report', {month: neighbours.previous.value}) }}" rel="prev">{{ neighbours.previous|month_name }}</a>{% endif %}
+        {% if neighbours.next %}<a href="{{ path('app_report', {month: neighbours.next.value}) }}" rel="next">{{ neighbours.next|month_name }}</a>{% endif %}
+    </nav>
+    <p class="links">
+        <a href="{{ path('app_expenses', {month: month.value}) }}">Dépenses de {{ month|month_name }}</a>
+        <a href="{{ path('app_year', {year: year}) }}">Année {{ year }}</a>
+    </p>
+
+    {% if report.state.name == 'Pending' %}
+        <p role="status">Rapport en préparation. Rechargez la page.</p>
+    {% else %}
+        {% if report.computedAt %}
+            <p>à jour à {{ report.computedAt|format_datetime(pattern='HH:mm:ss', timezone='Europe/Paris') }}</p>
+        {% endif %}
+        {% if report.totalCents == 0 and report.state.name != 'Late' %}
+            <p>Aucune dépense ce mois-ci.</p>
+        {% endif %}
+
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Catégorie</th>
+                    <th scope="col" class="amount">Montant</th>
+                    {% if total is not null %}<th scope="col" class="amount">Écart par rapport à {{ neighbours.previous|month_name|split(' ')|first }}</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for category in categories %}
+                    {% set change = report.changeCents(category) %}
+                    {# Une catégorie vidée garde sa ligne : son écart se voit. #}
+                    {% if report.cents(category) != 0 or change %}
+                        <tr>
+                            <th scope="row">{{ category.label }}</th>
+                            <td class="amount">{{ report.cents(category)|euros }}</td>
+                            {% if total is not null %}<td class="amount">{{ change|signed_euros }}</td>{% endif %}
+                        </tr>
+                    {% endif %}
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th scope="row">Total</th>
+                    <td class="amount">{{ report.totalCents|euros }}</td>
+                    {% if total is not null %}<td class="amount">{{ total|signed_euros }}</td>{% endif %}
+                </tr>
+            </tfoot>
+        </table>
+
+        {% if report.isLate %}
+            <p class="late" role="status">⟳ Une saisie récente n’est pas encore comptée. Rechargez la page.</p>
+        {% endif %}
+    {% endif %}
+{% endblock %}

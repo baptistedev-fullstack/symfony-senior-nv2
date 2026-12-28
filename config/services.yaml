@@ -31,3 +31,8 @@ services:
     # Chaque port et l'adaptateur qui le remplit. L'horloge PSR-20 est déjà fournie par Symfony.
     App\Application\Port\Expenses: '@App\Infrastructure\Persistence\DoctrineExpenses'
     App\Application\Port\ChangedMonths: '@App\Infrastructure\Messaging\QueuedMonths'
+
+when@test:
+    services:
+        # Les tests lisent ici tout ce qui part au journal.
+        Monolog\Handler\TestHandler: { public: true }
