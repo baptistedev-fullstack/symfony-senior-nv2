@@ -13,6 +13,7 @@
     <testsuites>
         <testsuite name="domaine">
             <directory>../tests/Domain</directory>
+            <directory>../tests/Application</directory>
             <directory>../tests/Isolation</directory>
         </testsuite>
     </testsuites>
@@ -20,6 +21,7 @@
     <source>
         <include>
             <directory>../src/Domain</directory>
+            <directory>../src/Application</directory>
         </include>
     </source>
 </phpunit>

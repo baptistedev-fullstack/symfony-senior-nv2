@@ -1,6 +1,6 @@
-// Les chemins partent de ce dossier. Infection modifie le métier et vérifie qu'un test échoue.
+// Les chemins partent de ce dossier. Infection modifie le métier et les commandes, puis vérifie qu'un test échoue.
 {
-    source: { directories: ["../src/Domain"] },
+    source: { directories: ["../src/Domain", "../src/Application"] },
     phpUnit: { configDir: "." },
     mutators: { "@default": true },
     logs: { text: "infection.log" },

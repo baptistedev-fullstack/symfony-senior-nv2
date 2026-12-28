@@ -11,8 +11,8 @@ final class NoFrameworkLoadedTest extends TestCase
 {
     public function testTheCoreLoadsNeitherSymfonyNorDoctrine(): void
     {
-        // Charge tout le métier, pour que le résultat ne dépende pas des tests déjà passés.
-        foreach (['Domain'] as $layer) {
+        // Charge tout le métier et les commandes, pour que le résultat ne dépende pas des tests déjà passés.
+        foreach (['Domain', 'Application'] as $layer) {
             $this->loadAll($layer);
         }
 
