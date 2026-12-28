@@ -1,0 +1,29 @@
+{% extends 'base.html.twig' %}
+
+{% set title = form.version is defined ? 'Corriger une dépense' : 'Ajouter une dépense' %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block body %}
+    <h1>{{ title }}</h1>
+
+    {{ form_start(form) }}
+        {# Les erreurs de tout le formulaire, au-dessus des champs. form_widget(form) les répéterait. #}
+        {% if form.vars.errors|length %}
+            <div role="alert">
+                {{ form_errors(form) }}
+                {% if link %}
+                    <p>Ce que vous avez tapé est gardé ci-dessous. <a href="{{ link }}">{{ linkText }}</a></p>
+                {% endif %}
+            </div>
+        {% endif %}
+        {{ form_row(form.amount) }}
+        {{ form_row(form.day) }}
+        {{ form_row(form.category) }}
+        {{ form_row(form.label) }}
+        {# Les champs cachés sont écrits par form_end. #}
+        <button type="submit">{{ form.version is defined ? 'Enregistrer la correction' : 'Ajouter' }}</button>
+    {{ form_end(form) }}
+
+    <p><a href="{{ path('app_expenses', {month: month.value}) }}">Retour aux dépenses {{ month|of_month }}</a></p>
+{% endblock %}

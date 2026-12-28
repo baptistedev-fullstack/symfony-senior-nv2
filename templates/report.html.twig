@@ -1,0 +1,69 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Rapport {{ report.month|of_month }}{% endblock %}
+
+{% block body %}
+    {% set month = report.month %}
+    {% set total = report.totalChangeCents %}
+    {# « 0987 » s'écrit 987 dans une adresse. #}
+    {% set year = month.value|slice(0, 4) + 0 %}
+    <h1>{{ month|month_name|capitalize }}</h1>
+
+    <nav class="neighbours" aria-label="Autres rapports">
+        {% if neighbours.previous %}<a href="{{ path('app_report', {month: neighbours.previous.value}) }}" rel="prev">{{ neighbours.previous|month_name }}</a>{% endif %}
+        {% if neighbours.next %}<a href="{{ path('app_report', {month: neighbours.next.value}) }}" rel="next">{{ neighbours.next|month_name }}</a>{% endif %}
+    </nav>
+    <p class="links">
+        <a href="{{ path('app_expenses', {month: month.value}) }}">Dépenses {{ month|of_month }}</a>
+        <a href="{{ path('app_year', {year: year}) }}">Année {{ year }}</a>
+    </p>
+
+    {# constant() échoue sur un cas qui n'existe pas : une faute de frappe ne cache pas un retard. #}
+    {% if report.state is same as(constant('App\\Application\\Query\\ReportState::Pending')) %}
+        <p role="status">Rapport en préparation. Rechargez la page.</p>
+    {% else %}
+        {% if report.computedAt %}
+            <p>
+                {{ report.isLate ? 'calculé' : 'à jour' }}
+                {%- if not computedToday %} le {{ report.computedAt|format_date('long', timezone='Europe/Paris') }}{% endif %}
+                à {{ report.computedAt|format_datetime(pattern='HH:mm:ss', timezone='Europe/Paris') }}
+            </p>
+        {% endif %}
+        {% if report.isLate %}
+            <p class="late" role="status">⟳ Une saisie récente n’est pas encore comptée. Rechargez la page.</p>
+        {% endif %}
+        {% if report.totalCents == 0 and report.state is not same as(constant('App\\Application\\Query\\ReportState::Late')) %}
+            <p>Aucune dépense ce mois-ci.</p>
+        {% endif %}
+
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Catégorie</th>
+                    <th scope="col" class="amount">Montant</th>
+                    {% if total is not null %}<th scope="col" class="amount">Écart par rapport à {{ neighbours.previous|month_name|split(' ')|first }}</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for category in categories %}
+                    {% set change = report.changeCents(category) %}
+                    {# Une catégorie vidée garde sa ligne : son écart se voit. #}
+                    {% if report.cents(category) != 0 or change %}
+                        <tr>
+                            <th scope="row">{{ category.label }}</th>
+                            <td class="amount">{{ report.cents(category)|euros }}</td>
+                            {% if total is not null %}<td class="amount">{{ change|signed_euros }}</td>{% endif %}
+                        </tr>
+                    {% endif %}
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th scope="row">Total</th>
+                    <td class="amount">{{ report.totalCents|euros }}</td>
+                    {% if total is not null %}<td class="amount">{{ total|signed_euros }}</td>{% endif %}
+                </tr>
+            </tfoot>
+        </table>
+    {% endif %}
+{% endblock %}

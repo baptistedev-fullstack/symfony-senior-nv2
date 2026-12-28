@@ -1,0 +1,45 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Année {{ report.year }}{% endblock %}
+
+{% block body %}
+    <h1>Année {{ report.year }}</h1>
+
+    <nav class="neighbours" aria-label="Autres années">
+        {% if report.year > 1 %}<a href="{{ path('app_year', {year: report.year - 1}) }}" rel="prev">{{ report.year - 1 }}</a>{% endif %}
+        {% if report.year < 9999 %}<a href="{{ path('app_year', {year: report.year + 1}) }}" rel="next">{{ report.year + 1 }}</a>{% endif %}
+    </nav>
+
+    <table>
+        <thead>
+            <tr>
+                <th scope="col">Mois</th>
+                <th scope="col" class="amount">Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% set late = false %}
+            {% for total in report.months %}
+                <tr>
+                    <th scope="row"><a href="{{ path('app_report', {month: total.month.value}) }}">{{ total.month|month_name|split(' ')|first|capitalize }}</a></th>
+                    <td class="amount">
+                        {% if total.state is same as(constant('App\\Application\\Query\\ReportState::Pending')) %}
+                            {% set late = true %}
+                            en préparation
+                        {% else %}
+                            {{ total.cents|euros }}
+                            {% if total.state is same as(constant('App\\Application\\Query\\ReportState::Late')) %}
+                                {% set late = true %}
+                                <span class="late">⟳ pas à jour</span>
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if late %}
+        <p class="late" role="status">⟳ Une saisie récente n’est pas encore comptée. Rechargez la page.</p>
+    {% endif %}
+{% endblock %}

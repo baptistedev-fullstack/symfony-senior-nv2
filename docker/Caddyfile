@@ -1,0 +1,43 @@
+# Le site, en HTTP simple sur le port 8080. Le HTTPS revient à un proxy placé devant le conteneur.
+{
+	# Pas d'API pour changer la configuration à chaud.
+	admin off
+
+	# Ni adresse IP, ni en-têtes, ni paramètres : le journal n'a besoin d'aucune donnée personnelle. Le filtre porte sur
+	# le journal commun, et non sur celui des accès, car une erreur de Caddy décrit aussi la requête.
+	log {
+		output stderr
+		format filter {
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>headers delete
+			request>uri regexp \?.*$ ""
+		}
+	}
+
+	frankenphp {
+		# « worker ./public/index.php » par défaut (Dockerfile) ; vide, le mode classique.
+		{$FRANKENPHP_CONFIG}
+
+		# Une erreur après 5 secondes, plutôt qu'une attente sans fin quand tous les processus PHP sont occupés.
+		max_wait_time 5s
+	}
+}
+
+:8080 {
+	log
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		# Pas « no-referrer » : l'en-tête Origin serait nul, et la protection CSRF refuserait nos formulaires.
+		Referrer-Policy same-origin
+		# Tout est interdit, sauf ce que les pages utilisent : style.css, l'icône vide (data:,) et nos formulaires.
+		Content-Security-Policy "default-src 'none'; style-src 'self'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+	}
+
+	root /app/public
+	encode zstd br gzip
+	php_server
+}

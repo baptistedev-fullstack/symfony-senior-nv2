@@ -1,0 +1,31 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Supprimer une dépense{% endblock %}
+
+{% block body %}
+    <h1>Supprimer une dépense</h1>
+
+    {% if error %}
+        <p class="error" role="alert">{{ error }}</p>
+    {% endif %}
+
+    <dl>
+        <dt>Libellé</dt><dd>{{ expense.label }}</dd>
+        <dt>Jour</dt><dd>{{ expense.day|format_date('long', timezone='UTC') }}</dd>
+        <dt>Catégorie</dt><dd>{{ expense.category.label }}</dd>
+        <dt>Montant</dt><dd>{{ expense.cents|euros }}</dd>
+    </dl>
+
+    {% if changed %}
+        <p><a href="{{ path('app_expense_remove', {id: expense.id}) }}">Voir la version actuelle</a></p>
+    {% else %}
+        <p>La suppression est définitive.</p>
+        <form method="post" action="{{ path('app_expense_remove', {id: expense.id}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('submit') }}">
+            <input type="hidden" name="version" value="{{ expense.version }}">
+            <button type="submit">Supprimer définitivement</button>
+        </form>
+    {% endif %}
+
+    <p><a href="{{ path('app_expenses', {month: month.value}) }}">Retour aux dépenses {{ month|of_month }}</a></p>
+{% endblock %}
