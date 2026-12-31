@@ -19,6 +19,8 @@ Les versions de ce niveau. [DocsConsistencyTest](../tests/Docs/DocsConsistencyTe
 
 `8.2.*` accepte toutes les corrections de la version 8.2, mais pas la 8.3. Les autres écritures sont expliquées dans [la fiche sur Composer](https://github.com/baptistedev-fullstack/symfony-debutant-nv1/blob/main/docs/formations/02-composer-et-flex.md).
 
+**Un paquet du système n'a pas de version figée : `linux-libc-dev`.** Il vient de l'image de base et contient des fichiers du noyau Linux, utiles à la compilation. Des failles y ont été corrigées après la construction de cette image. L'étape `production` installe donc la version la plus récente, celle du jour de la construction. La ligne est à retirer quand une image de base plus récente contient la correction.
+
 ## Images épinglées par empreinte
 
 Une étiquette comme `postgres:16-alpine` peut être déplacée : le même nom donne alors une autre image. Ce n'est pas une crainte théorique. Pendant l'écriture de ce projet, cette étiquette désignait déjà une autre image que celle du tableau.
